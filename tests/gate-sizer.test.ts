@@ -57,4 +57,24 @@ describe('gate-sizer v2 engine (official rules + integer mm/g)', () => {
   it('returns empty rank inversion list when discovery bundle is missing', () => {
     expect(buildRankInversionTable(null, AIRLINE_MAP['korean-air'], 2.0)).toEqual([]);
   });
+
+  it('handles custom kg=0 honestly without falling back to default weight', () => {
+    const res = evaluateGateTest(
+      { hCm: 55, wCm: 35, dCm: 20, weightKg: 0, label: '직접 입력' },
+      AIRLINE_MAP.peach,
+      { personalItemKg: 2, packedKg: 4.9 },
+    );
+    expect(res.totalWeightGrams).toBe(6900);
+    expect(res.weightVerdict).toBe('TIGHT');
+    expect(res.overallPass).toBe(true);
+  });
+
+  it('sets overallPass false when size passes Peach sum rule but weight exceeds 7kg', () => {
+    const clite = getLuggageByKey('samsonite-c-lite-55-20')!;
+    const res = evaluateLuggage(clite, AIRLINE_MAP.peach, { personalItemKg: 2.0, packedKg: 3.0 });
+    expect(res.sizeVerdict).toBe('PASS');
+    expect(res.weightVerdict).toBe('OVERWEIGHT');
+    expect(res.totalWeightGrams).toBe(7100);
+    expect(res.overallPass).toBe(false);
+  });
 });

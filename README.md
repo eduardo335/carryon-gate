@@ -4,7 +4,7 @@
 
 - **라이브 배포 URL:** https://carryon-gate.vercel.app
 - **GenRank 데이터 출처:** [products-fashion-luggage 카테고리](https://www.genrank.com/ko-kr/c/products-fashion-luggage) · [출장용 기내용 캐리어 질문 원문](https://www.genrank.com/ko-kr/q/carry-suitcases-frequent-flyers-ko)
-- **측정 에디션:** `2026-12-20-r2` (최근 8주: `2026-11-01` ~ `2026-12-20`) · **공식 항공사 규정/제조사 사양 확인일:** `2026-12-26`
+- **측정 에디션:** `2026-12-20-r3` (최근 8주: `2026-11-01` ~ `2026-12-20`) · **공식 항공사 규정/제조사 사양 확인일:** `2026-12-26`
 
 ---
 
@@ -15,9 +15,9 @@ GenRank API v2 한국어 `carry-suitcases-frequent-flyers-ko`의 최근 8주 정
 
 | 지표 | 검산 수치 | 기준·설명 |
 | --- | --- | --- |
-| **바퀴·손잡이 포함 기준 미언급** | **50 / 58편 (86.2%)** | 한국어 조사 변형(`바퀴를 포함해`, `손잡이를 포함한` 등) 반영 후 재집계 |
-| **항공사/LCC 규정 확인 권고** | **29 / 58편 (50.0%)** | 일반적 확인 권고 포함 |
-| **특정 항공사명 + 치수/무게 연결 안내** | **9 / 58편 (15.5%)** | 구체 항공사명과 `cm`/`kg` 허용치를 함께 안내한 응답 |
+| **바퀴·손잡이 포함 기준 미언급** | **50 / 58편 (86.2%)** | **ChatGPT만 8/8편 명시**, 나머지 7개 AI **0 / 50편** |
+| **항공사/LCC 규정 확인 권고** | **41 / 58편 (70.7%)** | &ldquo;항공사별 기내 반입 기준을 확인&rdquo; 등 일반적 권고 포함 |
+| **특정 항공사명 + 치수/무게 연결 안내** | **8 / 58편 (13.8%)** | 문단 맥락상 연결만 계수(질문 되묻기 제외): **ChatGPT 7편 · Google AI 개요 1편**, 나머지 6개 AI **0편** |
 | **대한항공 공시 크기 충족 (`합 115cm 또는 55×40×20`)** | **28 / 49건 (57.1%)** | 각 변 이내 9건 · 합산 충족/선반 주의 19건 · 초과 21건 (`2026-12-17` 아시아나 통합 반영) |
 | **피치항공 공시 크기 충족 (`합 115cm`)** | **28 / 49건 (57.1%)** | 초과 21건 (비공식 권장 치수 배제) |
 | **제주·진에어·트리니티(구 티웨이)·이스타 통과 (`55×40×20`)** | **9 / 49건 (18.4%)** | **40 / 49건 (81.6%)** 공시 규격 초과 |
@@ -43,6 +43,7 @@ GenRank API v2 한국어 `carry-suitcases-frequent-flyers-ko`의 최근 8주 정
 3. **정수 그램(g) 저울 & 무손실 저장·공유 (`LuggageScaleMeter.tsx`, `lib/utils/check-state.ts`)**
    - 예: 피치항공 7kg + `Briggs & Riley Baseline Essential` 공식 공차 **4.6kg** + 노트북 백팩 2.0kg → **남은 옷 무게 0.4kg**.
    - 공유 URL, `localStorage` 탑승권 카드(`carryon_gate_boarding_pass_v2`), `/api/check`, `/api/og`가 모두 동일한 `CheckState` 직렬화(`0kg`·`3.0kg`·직접 입력 치수·확장 여부)를 무손실로 공유합니다.
+   - **재방문 알림 (.ics):** `[귀국 전날 재계산 알림 (.ics)]` 버튼으로 RFC 5545 `VCALENDAR` 알림(공유 URL 내장)을 내려받아 여행지 호텔에서 면세품 무게를 더해 다시 확인할 수 있습니다.
 4. **6개 AI 답변 대조 & 8주 확정 SKU 언급 순위 역전 (`AiGateQueue.tsx`, `RankInversionBoard.tsx`)**
    - 원문 발췌와 `SKU 미특정`/`사양 미확정` 항목을 분리 표시하고, 데이터 장애 시 임의 순위를 보여주지 않습니다.
 
@@ -94,7 +95,7 @@ GenRank API v2 한국어 `carry-suitcases-frequent-flyers-ko`의 최근 8주 정
 
 ```bash
 npm install
-npm test          # Vitest 20/20 (규정 OR/합산, 10.04kg 정수 g 경계값, SKU 엄격 매칭, 0kg/3.0kg 공유 왕복)
+npm test          # Vitest 23/23 (규정 OR/합산, 10.04kg·kg=0, 문맥 기반 항공사 지표, .ics 알림, 공유 왕복)
 npm run typecheck # TypeScript 정적 검사
 npm run build     # 프로덕션 빌드
 ```

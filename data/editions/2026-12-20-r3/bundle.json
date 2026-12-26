@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "revision": "2026-12-20-r2",
+  "revision": "2026-12-20-r3",
   "categorySlug": "products-fashion-luggage",
   "primaryQuestionSlug": "carry-suitcases-frequent-flyers-ko",
   "measurementWeek": "2026-12-20",
@@ -14,7 +14,7 @@
     "2026-11-08",
     "2026-11-01"
   ],
-  "publishedAt": "2026-12-26T04:28:48.878Z",
+  "publishedAt": "2026-12-26T04:55:03.748Z",
   "questions": [
     {
       "slug": "fashion-luggage-best-general",
@@ -7406,12 +7406,12 @@
     "wheelHandleMentionCount": 8,
     "wheelHandleOmissionCount": 50,
     "wheelHandleOmissionRate": 86.2,
-    "airlineCheckAdvisedCount": 29,
-    "airlineCheckAdvisedRate": 50,
+    "airlineCheckAdvisedCount": 41,
+    "airlineCheckAdvisedRate": 70.7,
     "specificAirlineNamedCount": 9,
     "specificAirlineNamedRate": 15.5,
-    "specificAirlineWithLimitCount": 9,
-    "specificAirlineWithLimitRate": 15.5,
+    "specificAirlineWithLimitCount": 8,
+    "specificAirlineWithLimitRate": 13.8,
     "dimensionMentionCount": 54,
     "weightMentionCount": 26,
     "totalMatchedModelMentions": 49,
@@ -7717,7 +7717,7 @@
         "modelNameKo": "Monos Carry-On Pro",
         "excerpt": "출장이 잦다면 Travelpro Platinum Elite, Monos Carry-On Pro(Plus), Briggs & Riley Baseline Essential 세 가지를 먼저 보시는 것을 권합니다. 여러 리뷰 매체가 공통으로 꼽는 모델입니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineCheckAdvice": false,
+        "hasAirlineCheckAdvice": true,
         "hasSpecificAirlineLimit": false,
         "isUsOversize": true
       },
@@ -7861,6 +7861,64 @@
         "entityName": "Samsonite Omni 2",
         "status": "unverified_spec",
         "reason": "제조사 공식 링크 404 및 확장 사양 미확인"
+      }
+    ],
+    "surfaceRuleBreakdown": [
+      {
+        "surface": "ChatGPT",
+        "totalResponses": 8,
+        "wheelHandleMentionCount": 8,
+        "airlineCheckAdvisedCount": 8,
+        "specificAirlineWithLimitCount": 7
+      },
+      {
+        "surface": "Google AI 개요",
+        "totalResponses": 8,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 5,
+        "specificAirlineWithLimitCount": 1
+      },
+      {
+        "surface": "Claude",
+        "totalResponses": 8,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 8,
+        "specificAirlineWithLimitCount": 0
+      },
+      {
+        "surface": "Gemini",
+        "totalResponses": 8,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 5,
+        "specificAirlineWithLimitCount": 0
+      },
+      {
+        "surface": "네이버 AI탭",
+        "totalResponses": 8,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 4,
+        "specificAirlineWithLimitCount": 0
+      },
+      {
+        "surface": "네이버 AI 브리핑",
+        "totalResponses": 8,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 4,
+        "specificAirlineWithLimitCount": 0
+      },
+      {
+        "surface": "Bing Copilot",
+        "totalResponses": 5,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 4,
+        "specificAirlineWithLimitCount": 0
+      },
+      {
+        "surface": "Google AI 모드",
+        "totalResponses": 5,
+        "wheelHandleMentionCount": 0,
+        "airlineCheckAdvisedCount": 3,
+        "specificAirlineWithLimitCount": 0
       }
     ]
   }

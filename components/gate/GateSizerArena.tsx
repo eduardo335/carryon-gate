@@ -11,6 +11,7 @@ import {
 } from '@/lib/engine/gate-sizer';
 import { playGateSound, triggerHaptic } from '@/lib/engine/sound-haptics';
 import type { AiGateLineupItem, AirlineCode, ClientArenaPayload, LuggageSpec } from '@/lib/types';
+import { buildReturnReminderIcs } from '@/lib/utils/calendar-ics';
 import { serializeCheckParams, type CheckState } from '@/lib/utils/check-state';
 import { formatSurfaceLabel } from '@/lib/utils/surfaces';
 import { genrankEntityUrl, genrankQuestionUrl, PRIMARY_QUESTION_SLUG } from '@/lib/utils/urls';
@@ -29,6 +30,13 @@ interface GateSizerArenaProps {
   payload: ClientArenaPayload | null;
   initialState: CheckState;
   hasSharedParams: boolean;
+}
+
+function parseNumOrFallback(raw: string, fallback: number): number {
+  const trimmed = raw.trim();
+  if (!trimmed) return fallback;
+  const num = Number(trimmed);
+  return Number.isFinite(num) ? num : fallback;
 }
 
 export function GateSizerArena({
@@ -101,10 +109,10 @@ export function GateSizerArena({
       mode: customMode ? 'custom' : 'catalog',
       model: modelKey,
       expanded: customMode ? false : expanded,
-      h: Number(customH) || 55,
-      w: Number(customW) || 38,
-      d: Number(customD) || 23,
-      kg: Number(customKg) || 3.1,
+      h: parseNumOrFallback(customH, 55),
+      w: parseNumOrFallback(customW, 38),
+      d: parseNumOrFallback(customD, 23),
+      kg: parseNumOrFallback(customKg, 3.1),
       personal: personalKg,
       packed: packedKg,
     }),
@@ -385,6 +393,27 @@ export function GateSizerArena({
     }
   };
 
+  const handleDownloadCalendarReminder = () => {
+    const qs = serializeCheckParams(currentCheckState);
+    const shareUrl = `${window.location.origin}/?${qs.toString()}`;
+    const ics = buildReturnReminderIcs({
+      airlineNameKo: airline.nameKo,
+      modelLabel: activeInput.label,
+      shareUrl,
+      remainingAfterPackedKg: gateResult.remainingAfterPackedKg,
+    });
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `carryon-gate-${airline.code}.ics`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setSavedPassNotice('캘린더 알림(.ics)을 내려받았습니다. 귀국 전날 면세품 무게를 더해 다시 열어 보세요.');
+  };
+
   const handleRunServerCheck = async () => {
     setApiCheckState('loading');
     setApiCheckMessage('서버에서 동일 계산식으로 다시 계산 중...');
@@ -399,10 +428,25 @@ export function GateSizerArena({
         return;
       }
       const data = await res.json();
-      setApiCheckState('ok');
-      setApiCheckMessage(
-        `서버 재검산 일치 · 총 ${data.result?.totalWeightKg}kg / ${data.airline?.maxWeightKg}kg (${data.measurementWeek ?? '최신'}주 · ${data.storageSource ?? 'local'})`,
-      );
+      const sRes = data.result;
+      const matches =
+        Boolean(sRes) &&
+        sRes.totalWeightGrams === gateResult.totalWeightGrams &&
+        sRes.sizeVerdict === gateResult.sizeVerdict &&
+        sRes.weightVerdict === gateResult.weightVerdict &&
+        sRes.overallPass === gateResult.overallPass;
+
+      if (matches) {
+        setApiCheckState('ok');
+        setApiCheckMessage(
+          `서버 재검산 일치 · 총 ${sRes.totalWeightKg}kg / ${data.airline?.maxWeightKg}kg (${data.measurementWeek ?? '최신'}주 · ${data.storageSource ?? 'local'})`,
+        );
+      } else {
+        setApiCheckState('error');
+        setApiCheckMessage(
+          `서버 재검산 불일치 · 화면 ${gateResult.totalWeightKg}kg(${gateResult.overallPass ? '통과' : '초과'}) vs 서버 ${sRes?.totalWeightKg ?? '?'}kg(${sRes?.overallPass ? '통과' : '초과'})`,
+        );
+      }
     } catch {
       setApiCheckState('error');
       setApiCheckMessage('네트워크 지연 또는 연결 오류로 재검산에 실패했습니다.');
@@ -818,6 +862,7 @@ export function GateSizerArena({
           }
         }}
         onSaveBoardingPass={handleSaveBoardingPass}
+        onDownloadCalendarReminder={handleDownloadCalendarReminder}
         savedPassNotice={savedPassNotice}
       />
 

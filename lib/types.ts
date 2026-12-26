@@ -220,6 +220,13 @@ export interface EightWeekDiscoveryStats {
     isUsOversize: boolean;
   }>;
   ambiguousExamples: AmbiguousMentionExample[];
+  surfaceRuleBreakdown: Array<{
+    surface: string;
+    totalResponses: number;
+    wheelHandleMentionCount: number;
+    airlineCheckAdvisedCount: number;
+    specificAirlineWithLimitCount: number;
+  }>;
 }
 
 export interface EditionBundle {

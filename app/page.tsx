@@ -140,7 +140,7 @@ export default async function HomePage({
                 {payload.discovery.wheelHandleOmissionRate}%
               </div>
               <div className="mt-1 font-mono-num text-xs text-zinc-400">
-                {payload.discovery.wheelHandleOmissionCount} / {payload.discovery.totalOkResponses}편 누락
+                {payload.discovery.wheelHandleOmissionCount}/{payload.discovery.totalOkResponses}편 누락 (ChatGPT 8/8 · 외 7개 AI 0/50)
               </div>
             </div>
             <div className="rounded-xl border border-zinc-700 bg-[var(--surface-steel-soft)] p-4">

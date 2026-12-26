@@ -166,6 +166,49 @@ export default async function AnalysisPage() {
         </div>
       </section>
 
+      {/* AI Surface Blindspot Scorecard */}
+      {d.surfaceRuleBreakdown && d.surfaceRuleBreakdown.length > 0 && (
+        <section className="boarding-card p-4 sm:p-5">
+          <h2 className="mb-1 text-lg font-extrabold">AI별 외경·항공사 규정 안내 성적표 (8주 {d.totalOkResponses}편)</h2>
+          <p className="mb-3 text-xs text-[var(--ink-muted)]">
+            문단 맥락에서 특정 항공사명과 허용 치수·무게가 함께 안내된 응답만 계수했습니다(질문 되묻기 제외).
+          </p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {d.surfaceRuleBreakdown.map((s) => (
+              <div
+                key={s.surface}
+                className="rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3 text-xs"
+              >
+                <div className="flex items-center justify-between font-extrabold">
+                  <span>{s.surface}</span>
+                  <span className="font-mono-num text-[var(--ink-muted)]">{s.totalResponses}편</span>
+                </div>
+                <div className="mt-2 space-y-1 font-mono-num text-[11px]">
+                  <div className="flex justify-between">
+                    <span className="text-[var(--ink-muted)]">바퀴·손잡이 포함</span>
+                    <strong>
+                      {s.wheelHandleMentionCount}/{s.totalResponses}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--ink-muted)]">항공사 확인 권고</span>
+                    <strong>
+                      {s.airlineCheckAdvisedCount}/{s.totalResponses}
+                    </strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-[var(--ink-muted)]">특정 항공사+수치</span>
+                    <strong className={s.specificAirlineWithLimitCount === 0 ? 'text-[var(--status-fail)]' : 'text-[var(--status-pass)]'}>
+                      {s.specificAirlineWithLimitCount}/{s.totalResponses}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* Top Confirmed 8-Week Mentions */}
       <section className="boarding-card p-4 sm:p-5">
         <h2 className="mb-1 text-lg font-extrabold">확정 SKU 8주 언급 빈도 (자체 카탈로그 기준)</h2>

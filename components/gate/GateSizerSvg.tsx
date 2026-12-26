@@ -43,16 +43,23 @@ export function GateSizerSvg({
   const sideBagX = sideCageX;
   const sideBagY = baseLineY - sideBagH;
 
-  const isFail = result.sizeVerdict === 'FAIL_OVERSIZE';
-  const isAdv = result.sizeVerdict === 'PASS_WITH_ADVISORY';
+  const isSizeFail = result.sizeVerdict === 'FAIL_OVERSIZE';
+  const isOverweight = result.weightVerdict === 'OVERWEIGHT';
+  const isFail = isSizeFail || isOverweight;
+  const isAdv = !isFail && result.sizeVerdict === 'PASS_WITH_ADVISORY';
   const bagFill = isFail ? '#FEECEB' : isAdv ? '#FEF3C7' : '#E7F6F0';
   const bagStroke = isFail ? '#C81E1E' : isAdv ? '#B45309' : '#047857';
 
-  const stampText = isFail
-    ? '공시 규격 초과'
-    : isAdv
-      ? '합산 통과 · 주의'
-      : '기내 반입 통과';
+  const stampText =
+    isSizeFail && isOverweight
+      ? '규격·무게 초과'
+      : isSizeFail
+        ? '공시 규격 초과'
+        : isOverweight
+          ? '무게 초과 (규격 충족)'
+          : isAdv
+            ? '합산 통과 · 주의'
+            : '기내 반입 통과';
   const stampClass = isFail
     ? 'gate-stamp-fail'
     : isAdv
@@ -354,7 +361,10 @@ export function GateSizerSvg({
               : 'border-emerald-300 bg-[var(--status-pass-bg)] text-emerald-950'
         }`}
       >
-        <span className="font-semibold">{result.sizeReason}</span>
+        <div className="space-y-0.5 font-semibold">
+          <div>{result.sizeReason}</div>
+          {isOverweight && <div className="text-[var(--status-fail)]">{result.weightReason}</div>}
+        </div>
         <span className="shrink-0 font-mono-num font-bold">
           합 {result.sumCm.toFixed(1)} / {airline.maxSumCm}cm
         </span>

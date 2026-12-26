@@ -11,6 +11,7 @@ interface LuggageScaleMeterProps {
   onChangePersonalKg: (kg: number) => void;
   onChangePackedKg: (kg: number) => void;
   onSaveBoardingPass: () => void;
+  onDownloadCalendarReminder: () => void;
   savedPassNotice: string | null;
 }
 
@@ -22,6 +23,7 @@ export function LuggageScaleMeter({
   onChangePersonalKg,
   onChangePackedKg,
   onSaveBoardingPass,
+  onDownloadCalendarReminder,
   savedPassNotice,
 }: LuggageScaleMeterProps) {
   const maxGauge = Math.max(12, airline.maxWeightKg + 4);
@@ -222,15 +224,24 @@ export function LuggageScaleMeter({
             </div>
           </div>
 
-          {/* Save Boarding Pass Return-Trip Hook */}
+          {/* Save Boarding Pass Return-Trip Hook + .ics Calendar Reminder */}
           <div className="boarding-perforation flex flex-wrap items-center justify-between gap-2 pt-3">
-            <button
-              type="button"
-              onClick={onSaveBoardingPass}
-              className="touch-target inline-flex items-center gap-2 rounded-lg border-2 border-[var(--surface-steel)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
-            >
-              <span>내 탑승권 수하물 카드 저장 (귀국 전 재확인)</span>
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={onSaveBoardingPass}
+                className="touch-target inline-flex items-center gap-2 rounded-lg border-2 border-[var(--surface-steel)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
+              >
+                <span>내 탑승권 수하물 카드 저장</span>
+              </button>
+              <button
+                type="button"
+                onClick={onDownloadCalendarReminder}
+                className="touch-target inline-flex items-center gap-1.5 rounded-lg border border-[var(--surface-steel)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
+              >
+                <span>귀국 전날 재계산 알림 (.ics)</span>
+              </button>
+            </div>
             {savedPassNotice && (
               <span className="text-xs font-semibold text-[var(--status-pass)]">{savedPassNotice}</span>
             )}

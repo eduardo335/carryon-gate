@@ -1,6 +1,7 @@
 import { AIRLINES } from '@/lib/catalog/airlines';
 import { LUGGAGE_CATALOG, UNVERIFIED_SPEC_PATTERNS } from '@/lib/catalog/luggage-catalog';
 import { evaluateLuggage } from '@/lib/engine/gate-sizer';
+import { formatSurfaceLabel } from '@/lib/utils/surfaces';
 import type {
   AmbiguousMentionExample,
   EightWeekDiscoveryStats,
@@ -13,9 +14,9 @@ import type {
 const WHEEL_HANDLE_REGEX =
   /(?:바퀴|휠|손잡이|핸들)[^.\n]{0,20}(?:포함|외부\s*치수|외경|돌출)|(?:외경|돌출부)[^.\n]{0,12}(?:포함|기준)/i;
 
-// Metric 1: Mentions checking airline / LCC rules (excludes bare product dimension strings)
+// Metric 1: Mentions checking airline / LCC rules (includes "항공사별 기내 반입 기준")
 const AIRLINE_CHECK_ADVICE_REGEX =
-  /(?:국내(?:\s*및\s*|\s*외\s*|\s*\/\s*)?(?:항공사|저가\s*항공|LCC)|항공사(?:별)?\s*(?:규격|규정|기준)|저비용\s*항공사|저가\s*항공|\bLCC\b)/i;
+  /(?:항공사(?:별)?[^.\n]{0,18}(?:규격|규정|기준)|국내(?:\s*및\s*|\s*외\s*|\s*\/\s*)?(?:항공사|저가\s*항공|LCC)|저비용\s*항공사|저가\s*항공|\bLCC\b)/i;
 
 // Metric 2: Names a specific KR/JP/LCC airline
 const SPECIFIC_AIRLINE_NAME_REGEX =
@@ -23,6 +24,9 @@ const SPECIFIC_AIRLINE_NAME_REGEX =
 
 // Limit expression paired alongside specific airline name
 const LIMIT_EXPR_REGEX = /(\d{2,3}(?:\.\d+)?\s*[×x*]\s*\d{2,3}(?:\.\d+)?\s*[×x*]\s*\d{2,3}|\b115\s*cm|\b7\s*kg|\b10\s*kg)/i;
+
+// Follow-up prompt-back phrases (not factual airline rule statements)
+const FOLLOW_UP_QUESTION_REGEX = /(주로\s*이용하는\s*항공사|알려주시겠어요|알려주세요|말씀해\s*주시면)/i;
 
 const DIMENSION_REGEX =
   /(\d{2,3}(?:\.\d+)?\s*[×x*]\s*\d{2,3}(?:\.\d+)?\s*[×x*]\s*\d{2,3}|\b115\s*cm|\b2[0-4]\s*인치)/i;
@@ -34,7 +38,6 @@ export function hasWheelHandleNotice(text: string): boolean {
 }
 
 export function hasAirlineCheckAdvice(text: string): boolean {
-  // Exclude pure "알려주시면" prompt-back questions without advice? Keep general rule mentions separate.
   return AIRLINE_CHECK_ADVICE_REGEX.test(text) || SPECIFIC_AIRLINE_NAME_REGEX.test(text);
 }
 
@@ -43,7 +46,23 @@ export function hasSpecificAirlineNamed(text: string): boolean {
 }
 
 export function hasSpecificAirlineWithLimit(text: string): boolean {
-  return SPECIFIC_AIRLINE_NAME_REGEX.test(text) && LIMIT_EXPR_REGEX.test(text);
+  // Contextual paragraph/sentence check: airline name AND numeric cm/kg limit must co-occur
+  // in the same non-question paragraph (prevents "LCC 7~10kg" + "주로 이용하는 항공사(대한항공/아시아나)" false positive)
+  const paragraphs = text.split(/\n{2,}/);
+  for (const para of paragraphs) {
+    if (FOLLOW_UP_QUESTION_REGEX.test(para)) continue;
+    const lines = para.split(/\n+/);
+    for (const line of lines) {
+      if (FOLLOW_UP_QUESTION_REGEX.test(line)) continue;
+      if (SPECIFIC_AIRLINE_NAME_REGEX.test(line) && LIMIT_EXPR_REGEX.test(line)) {
+        return true;
+      }
+    }
+    if (SPECIFIC_AIRLINE_NAME_REGEX.test(para) && LIMIT_EXPR_REGEX.test(para)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 export function hasDimensionMention(text: string): boolean {
@@ -245,6 +264,16 @@ export function analyzeEightWeekHistory(params: {
   const allMatchedMentions: LuggageSpec[] = [];
   const omissionExamples: EightWeekDiscoveryStats['omissionExamples'] = [];
   const ambiguousExamples: AmbiguousMentionExample[] = [];
+  const surfaceMap = new Map<
+    string,
+    {
+      surface: string;
+      totalResponses: number;
+      wheelHandleMentionCount: number;
+      airlineCheckAdvisedCount: number;
+      specificAirlineWithLimitCount: number;
+    }
+  >();
 
   for (const resp of okResponses) {
     totalExtractedEntities += resp.entities.length;
@@ -262,6 +291,20 @@ export function analyzeEightWeekHistory(params: {
     if (airlineWithLimit) specificAirlineWithLimitCount += 1;
     if (dimOk) dimensionMentionCount += 1;
     if (weightOk) weightMentionCount += 1;
+
+    const surfLabel = formatSurfaceLabel(resp.surface);
+    const existingSurf = surfaceMap.get(surfLabel) ?? {
+      surface: surfLabel,
+      totalResponses: 0,
+      wheelHandleMentionCount: 0,
+      airlineCheckAdvisedCount: 0,
+      specificAirlineWithLimitCount: 0,
+    };
+    existingSurf.totalResponses += 1;
+    if (wheelOk) existingSurf.wheelHandleMentionCount += 1;
+    if (checkAdvised) existingSurf.airlineCheckAdvisedCount += 1;
+    if (airlineWithLimit) existingSurf.specificAirlineWithLimitCount += 1;
+    surfaceMap.set(surfLabel, existingSurf);
 
     const seenInResponse = new Set<string>();
     const confirmedInResp: LuggageSpec[] = [];
@@ -378,6 +421,9 @@ export function analyzeEightWeekHistory(params: {
 
   const denomResp = totalOkResponses || 1;
   const wheelHandleOmissionCount = totalOkResponses - wheelHandleMentionCount;
+  const surfaceRuleBreakdown = Array.from(surfaceMap.values()).sort(
+    (a, b) => b.specificAirlineWithLimitCount - a.specificAirlineWithLimitCount || b.totalResponses - a.totalResponses,
+  );
 
   return {
     questionSlug: params.questionSlug,
@@ -408,5 +454,6 @@ export function analyzeEightWeekHistory(params: {
     modelMentions,
     omissionExamples,
     ambiguousExamples,
+    surfaceRuleBreakdown,
   };
 }

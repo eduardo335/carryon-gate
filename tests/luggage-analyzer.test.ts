@@ -43,6 +43,26 @@ describe('luggage-analyzer v2 (strict SKU + Korean regex)', () => {
     const fullRule = '대한항공 일반석은 합 115cm 및 10kg 이하입니다.';
     expect(hasSpecificAirlineNamed(fullRule)).toBe(true);
     expect(hasSpecificAirlineWithLimit(fullRule)).toBe(true);
+
+    // Audit counterexample 1: 2026-12-13 Google AI Overview (LCC 7~10kg + follow-up question mentioning 대한항공/아시아나)
+    const googleOverviewCounter = `- 무게와 항공사 규정. 저비용 항공사(LCC)를 자주 이용한다면 수하물 무게 제한(보통 7~10kg)을 맞추기 위해 가벼운 모델이 유리합니다.
+
+더 정확한 모델을 추천해 드릴 수 있도록 아래 정보를 알려주시겠어요?
+
+- 주로 이용하는 항공사 (대한항공/아시아나 등 대형 항공사 또는 LCC)`;
+    expect(hasAirlineCheckAdvice(googleOverviewCounter)).toBe(true);
+    expect(hasSpecificAirlineWithLimit(googleOverviewCounter)).toBe(false);
+
+    // Audit counterexample 2: 2026-12-13 Naver AI Overview ("항공사별 기내 반입 기준(크기 및 무게)을 반드시 확인")
+    const naverOverviewCounter =
+      '* 확인 사항: 항공사별 기내 반입 기준(크기 및 무게)을 반드시 확인해야 하며, 캐리어 자체 무게와 보증 기간도 고려하는 것이 좋습니다.';
+    expect(hasAirlineCheckAdvice(naverOverviewCounter)).toBe(true);
+    expect(hasSpecificAirlineWithLimit(naverOverviewCounter)).toBe(false);
+
+    // Valid positive: 2026-11-29 Google AI Overview
+    const validGoogle =
+      '출장이 잦다면 55 × 40 × 20cm(세 변의 합 115cm 이내) 규격과 10kg 무게 제한을 충족하는 캐리어가 좋습니다. 한국 주요 항공사(대한항공·아시아나항공·제주항공·진에어·에어부산 등)도 이 기준을 따릅니다.';
+    expect(hasSpecificAirlineWithLimit(validGoogle)).toBe(true);
   });
 
   it('rejects false brand/variant matches and separates ambiguous series names', () => {

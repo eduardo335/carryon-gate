@@ -104,7 +104,11 @@ export async function GET(request: NextRequest) {
           packedKg: state.packed,
         });
         badge = `${airline.iata} · ${airline.nameKo} GATE TEST`;
-        title = state.expanded ? `${input.label} (EXP)` : input.label;
+        title = state.expanded
+          ? input.label.includes('EXP')
+            ? `${input.label} · 확장`
+            : `${input.label} (EXP)`
+          : input.label;
         subtitle = `${res.effectiveH}×${res.effectiveW}×${res.effectiveD}cm · ${res.totalWeightKg.toFixed(2)}/${airline.maxWeightKg}kg`;
 
         if (res.weightVerdict === 'OVERWEIGHT') {
