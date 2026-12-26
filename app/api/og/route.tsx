@@ -2,8 +2,9 @@ import { ImageResponse } from 'next/og';
 import { NextRequest } from 'next/server';
 import { getAirlineByCode } from '@/lib/catalog/airlines';
 import { getLuggageByKey } from '@/lib/catalog/luggage-catalog';
-import { evaluateAllAirlinesForModel, evaluateLuggage } from '@/lib/engine/gate-sizer';
+import { evaluateAllAirlinesForModel, evaluateGateTest } from '@/lib/engine/gate-sizer';
 import { loadEditionBundle } from '@/lib/storage/blob-loader';
+import { parseCheckParams } from '@/lib/utils/check-state';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -54,73 +55,129 @@ export async function GET(request: NextRequest) {
     ? [{ name: 'Noto Sans KR', data: fontData, style: 'normal' as const, weight: 700 as const }]
     : undefined;
 
-  let badge = 'GATE CHECK · GENRANK × AIRLINE RULES';
-  let title = hasKoFont ? 'AI가 기내용 1위라 권한 캐리어, 철제틀에 들어갈까?' : 'Will AI Carry-On Picks Fit the Gate Sizer?';
+  const jejuStat = bundle?.discovery.airlinePassStats.find((s) => s.airlineCode === 'jeju-air');
+  let badge = 'GATE CHECK · GENRANK × OFFICIAL RULES';
+  let title = hasKoFont
+    ? 'AI가 추천한 기내용 캐리어, 내 비행기에 몇 개나 들어갈까?'
+    : 'How Many AI Carry-On Picks Fit Your Flight?';
   let subtitle = hasKoFont
-    ? '출국 3일 전 밤, 결제 직전 항공사 탑승구 철제틀과 7kg 저울 통과 시험'
-    : 'Test dimensions & weight before checkout.';
-  const keStat = bundle?.discovery.airlinePassStats.find((s) => s.airlineCode === 'korean-air');
-  let bigStat = keStat ? `${keStat.passRate}%` : '10 Airlines';
-  let bigLabel = hasKoFont ? '대한항공 규격 통과율' : 'Korean Air Pass Rate';
+    ? '출국 3일 전 결제 직전 — 공식 항공사 규정·제조사 외경 대조'
+    : 'Official airline rules vs verified specs.';
+  let bigStat = jejuStat ? `${jejuStat.officialPassRate}%` : '9 Airlines';
+  let bigLabel = hasKoFont ? '제주항공 등 55×40×20 통과' : '55×40×20 Pass Rate';
   let statColor = '#F87171';
 
-  if (type === 'check' && airlineParam && modelParam) {
-    const airline = getAirlineByCode(airlineParam);
-    const model = getLuggageByKey(modelParam);
-    if (airline && model) {
-      const res = evaluateLuggage(model, airline, { personalItemKg: 2.0 });
-      badge = `${airline.iata} · ${airline.nameKo} GATE TEST`;
-      title = model.nameKo;
-      subtitle = `${res.effectiveH}×${res.effectiveW}×${res.effectiveD}cm · ${airline.maxH}×${airline.maxW}×${airline.maxD}cm`;
-      if (res.sizeVerdict === 'PASS') {
-        bigStat = hasKoFont ? '통과' : 'PASS';
-        statColor = '#34D399';
-      } else if (res.sizeVerdict === 'WARN_SIDE_ONLY') {
-        bigStat = hasKoFont ? '주의' : 'WARN';
-        statColor = '#FBBF24';
-      } else {
-        bigStat = hasKoFont ? '위탁' : 'FAIL';
-        statColor = '#F87171';
+  if (type === 'check') {
+    const rawParams: Record<string, string | undefined> = {};
+    sp.forEach((v, k) => {
+      rawParams[k] = v;
+    });
+    const { state } = parseCheckParams(rawParams, { defaultPersonal: 0, defaultPacked: 0 });
+    const airline = getAirlineByCode(state.airline);
+    if (airline) {
+      const model = state.mode === 'catalog' ? getLuggageByKey(state.model) : null;
+      const input =
+        state.mode === 'custom'
+          ? {
+              hCm: state.h,
+              wCm: state.w,
+              dCm: state.d,
+              weightKg: state.kg,
+              label: hasKoFont ? '직접 입력 캐리어' : 'Custom Carry-On',
+              expandedDCm: null,
+            }
+          : model
+            ? {
+                hCm: model.hCm,
+                wCm: model.wCm,
+                dCm: model.dCm,
+                weightKg: model.weightKg,
+                label: model.nameKo,
+                expandedDCm: model.expandedDCm,
+              }
+            : null;
+
+      if (input) {
+        const res = evaluateGateTest(input, airline, {
+          expanded: state.expanded,
+          personalItemKg: state.personal,
+          packedKg: state.packed,
+        });
+        badge = `${airline.iata} · ${airline.nameKo} GATE TEST`;
+        title = state.expanded ? `${input.label} (EXP)` : input.label;
+        subtitle = `${res.effectiveH}×${res.effectiveW}×${res.effectiveD}cm · ${res.totalWeightKg.toFixed(2)}/${airline.maxWeightKg}kg`;
+
+        if (res.weightVerdict === 'OVERWEIGHT') {
+          bigStat = hasKoFont ? '무게 초과' : 'OVER';
+          statColor = '#F87171';
+        } else if (res.sizeVerdict === 'FAIL_OVERSIZE') {
+          bigStat = hasKoFont ? '규격 초과' : 'FAIL';
+          statColor = '#F87171';
+        } else if (res.sizeVerdict === 'PASS_WITH_ADVISORY') {
+          bigStat = hasKoFont ? '합산 통과' : 'SUM OK';
+          statColor = '#FBBF24';
+        } else {
+          bigStat = hasKoFont ? '통과' : 'PASS';
+          statColor = '#34D399';
+        }
+        bigLabel = hasKoFont
+          ? `여유 ${res.remainingAfterPackedKg >= 0 ? '+' : ''}${res.remainingAfterPackedKg.toFixed(1)}kg`
+          : `${res.remainingAfterPackedKg.toFixed(1)}kg left`;
       }
-      bigLabel = hasKoFont ? `옷 가능 ${res.remainingClothesKg.toFixed(1)}kg` : `${res.remainingClothesKg.toFixed(1)}kg left`;
     }
   } else if (type === 'airline' && airlineParam) {
     const airline = getAirlineByCode(airlineParam);
     if (airline) {
       badge = `${airline.iata} · OFFICIAL CABIN RULE`;
       title = hasKoFont ? `${airline.nameKo} 기내 수하물 규정` : `${airline.nameEn} Carry-On Rules`;
-      subtitle = `${airline.maxH}×${airline.maxW}×${airline.maxD}cm · ${airline.maxSumCm}cm · ${airline.maxWeightKg}kg`;
+      subtitle =
+        airline.ruleMode === 'sum_only'
+          ? `합 ${airline.maxSumCm}cm 이내 · ${airline.maxWeightKg}kg 합산`
+          : `${airline.maxH}×${airline.maxW}×${airline.maxD}cm · ${airline.maxSumCm}cm · ${airline.maxWeightKg}kg`;
       bigStat = `${airline.maxWeightKg}kg`;
-      bigLabel = hasKoFont ? (airline.combinedWithPersonalItem ? '합산 제한' : '보조가방 별도') : 'Limit';
+      bigLabel = hasKoFont ? '총 합산 기준' : 'Combined Limit';
+      statColor = '#F2B705';
     }
   } else if (type === 'model' && modelParam) {
     const model = getLuggageByKey(modelParam);
     if (model) {
       const all = evaluateAllAirlinesForModel(model);
-      badge = '10-AIRLINE SCORECARD';
+      badge = '9-AIRLINE SCORECARD';
       title = model.nameKo;
       subtitle = `${model.hCm}×${model.wCm}×${model.dCm}cm · ${model.weightKg}kg`;
       bigStat = `${all.passCount}/${all.total}`;
-      bigLabel = hasKoFont ? '항공사 규격 통과' : 'Airlines Passed';
-      statColor = all.passCount >= 8 ? '#34D399' : all.passCount >= 4 ? '#FBBF24' : '#F87171';
+      bigLabel = hasKoFont ? '항공사 공시 통과' : 'Airlines Passed';
+      statColor = all.passCount >= 7 ? '#34D399' : all.passCount >= 3 ? '#FBBF24' : '#F87171';
     }
+  } else if (type === 'category') {
+    badge = 'GENRANK CATEGORY · LUGGAGE';
+    title = hasKoFont ? '여행가방·캐리어 한국어 질문 모음' : 'GenRank Luggage Questions';
+    subtitle = hasKoFont
+      ? `활성 질문 ${bundle?.questions.length ?? 0}선 · 4주 언급 매트릭스`
+      : '4-week mention matrix';
+    bigStat = `${bundle?.questions.length ?? 8}`;
+    bigLabel = hasKoFont ? '활성 질문' : 'Questions';
+    statColor = '#F2B705';
   } else if (type === 'question' && qParam && bundle) {
     const q = bundle.questions.find((item) => item.slug === qParam);
     if (q) {
       badge = `GENRANK QUESTION · ${q.weekStart}`;
       title = q.text;
-      subtitle = hasKoFont ? `응답 ${q.responses.length}건 · 항공사 규격 대조 완료` : `${q.responses.length} AI responses`;
+      subtitle = hasKoFont ? `응답 ${q.responses.length}건 · 항공사 공식 규정 대조` : `${q.responses.length} AI responses`;
       bigStat = `${q.responses.length}`;
       bigLabel = hasKoFont ? '비교 AI 응답' : 'AI Answers';
+      statColor = '#F2B705';
     }
   } else if (type === 'analysis' && bundle) {
-    badge = `8-WEEK FORENSIC REPORT · ${bundle.measurementWeek}`;
-    title = hasKoFont ? `AI 기내용 추천 ${bundle.discovery.totalOkResponses}건 전수 대조` : '8-Week AI Carry-On Audit';
+    badge = `8-WEEK AUDITED REPORT · ${bundle.measurementWeek}`;
+    title = hasKoFont
+      ? `응답 ${bundle.discovery.totalOkResponses}편 · 확정 SKU ${bundle.discovery.confirmedSkuMentions}건 대조`
+      : '8-Week Audited Carry-On Report';
     subtitle = hasKoFont
-      ? `바퀴·손잡이 누락 ${bundle.discovery.wheelHandleOmissionRate}% · 항공사 규정 누락 ${bundle.discovery.airlineRuleOmissionRate}%`
+      ? `외경 기준 누락 ${bundle.discovery.wheelHandleOmissionRate}% · 항공사명 명시 ${bundle.discovery.specificAirlineNamedRate}%`
       : `Wheel omission ${bundle.discovery.wheelHandleOmissionRate}%`;
-    bigStat = `${bundle.discovery.usOversizeResponseRate}%`;
-    bigLabel = hasKoFont ? '미국 규격 추천' : 'US Oversize';
+    bigStat = `${bundle.discovery.wheelHandleOmissionRate}%`;
+    bigLabel = hasKoFont ? '바퀴·손잡이 누락' : 'Wheel Omission';
     statColor = '#F87171';
   }
 
@@ -138,7 +195,6 @@ export async function GET(request: NextRequest) {
           color: '#F9FAFB',
         }}
       >
-        {/* Top hazard bar */}
         <div
           style={{
             height: '20px',
@@ -148,7 +204,6 @@ export async function GET(request: NextRequest) {
           }}
         />
 
-        {/* Body */}
         <div
           style={{
             display: 'flex',
@@ -177,16 +232,16 @@ export async function GET(request: NextRequest) {
             </div>
             <div
               style={{
-                fontSize: '50px',
+                fontSize: '46px',
                 fontWeight: 700,
-                lineHeight: 1.22,
+                lineHeight: 1.24,
                 color: '#FFFFFF',
                 marginBottom: '22px',
               }}
             >
               {title}
             </div>
-            <div style={{ fontSize: '26px', color: '#D1D5DB', lineHeight: 1.4 }}>{subtitle}</div>
+            <div style={{ fontSize: '25px', color: '#D1D5DB', lineHeight: 1.4 }}>{subtitle}</div>
           </div>
 
           <div
@@ -195,19 +250,18 @@ export async function GET(request: NextRequest) {
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '280px',
-              height: '280px',
+              width: '290px',
+              height: '290px',
               borderRadius: '24px',
               border: `6px solid ${statColor}`,
               backgroundColor: '#23272F',
             }}
           >
-            <div style={{ fontSize: '72px', fontWeight: 700, color: statColor }}>{bigStat}</div>
-            <div style={{ fontSize: '24px', color: '#E5E7EB', marginTop: '10px' }}>{bigLabel}</div>
+            <div style={{ fontSize: '58px', fontWeight: 700, color: statColor }}>{bigStat}</div>
+            <div style={{ fontSize: '22px', color: '#E5E7EB', marginTop: '12px' }}>{bigLabel}</div>
           </div>
         </div>
 
-        {/* Footer */}
         <div
           style={{
             display: 'flex',

@@ -64,8 +64,21 @@ export async function writeImmutableLocalFile(targetPath: string, content: strin
       return 'created';
     } catch (linkErr) {
       const code = (linkErr as NodeJS.ErrnoException)?.code;
+      if (code === 'EEXIST') {
+        await fs.unlink(tempPath).catch(() => {});
+        return 'reused';
+      }
+      if (code === 'EPERM' || code === 'EXDEV') {
+        try {
+          await fs.access(targetPath);
+          await fs.unlink(tempPath).catch(() => {});
+          return 'reused';
+        } catch {
+          await fs.rename(tempPath, targetPath);
+          return 'created';
+        }
+      }
       await fs.unlink(tempPath).catch(() => {});
-      if (code === 'EEXIST') return 'reused';
       throw linkErr;
     }
   } catch (err) {

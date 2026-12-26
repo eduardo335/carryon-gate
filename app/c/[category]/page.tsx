@@ -19,7 +19,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     alternates: { canonical: `${SITE_URL}/c/${CATEGORY_SLUG}` },
     openGraph: {
       title,
-      images: [{ url: ogImageUrl({ type: 'analysis' }), width: 1200, height: 630, alt: title }],
+      images: [{ url: ogImageUrl({ type: 'category' }), width: 1200, height: 630, alt: title }],
     },
   };
 }

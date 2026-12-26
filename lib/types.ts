@@ -1,16 +1,19 @@
 export type AirlineCode =
   | 'korean-air'
-  | 'asiana'
-  | 'jeju-air'
-  | 'jin-air'
-  | 'tway'
-  | 'eastar'
   | 'peach'
+  | 'jeju-air'
   | 'airasia'
+  | 'jin-air'
+  | 'trinity'
+  | 'eastar'
   | 'ana'
   | 'jal';
 
-export type DimensionRuleMode = 'each_side_and_sum' | 'each_side_only' | 'sum_only';
+export type DimensionRuleMode =
+  | 'each_side_or_sum'
+  | 'each_side_and_sum'
+  | 'each_side_only'
+  | 'sum_only';
 
 export interface AirlineRule {
   code: AirlineCode;
@@ -42,6 +45,7 @@ export interface LuggageSpec {
   wCm: number;
   dCm: number;
   expandedDCm: number | null;
+  expandedIsApprox?: boolean;
   weightKg: number;
   capacityL: number | null;
   isUsOversizeSpec: boolean;
@@ -51,9 +55,12 @@ export interface LuggageSpec {
   genrankEntityIds: string[];
   genrankPrimarySlug: string;
   aliases: string[];
+  excludePatterns: string[];
+  requirePatterns?: string[];
+  ambiguousSeriesPatterns?: string[];
 }
 
-export type GateSizeVerdict = 'PASS' | 'WARN_SIDE_ONLY' | 'FAIL_OVERSIZE';
+export type GateSizeVerdict = 'PASS' | 'PASS_WITH_ADVISORY' | 'FAIL_OVERSIZE';
 export type WeightVerdict = 'PASS' | 'TIGHT' | 'OVERWEIGHT';
 
 export interface GateTestInput {
@@ -79,6 +86,7 @@ export interface GateTestResult {
   overflowSum: number;
   sizeVerdict: GateSizeVerdict;
   sizeReason: string;
+  fitAdvisory: string | null;
   emptyWeightKg: number;
   personalItemInputKg: number;
   personalItemCountedKg: number;
@@ -88,6 +96,10 @@ export interface GateTestResult {
   maxWeightKg: number;
   remainingClothesKg: number;
   remainingAfterPackedKg: number;
+  totalWeightGrams: number;
+  maxWeightGrams: number;
+  remainingClothesGrams: number;
+  remainingAfterPackedGrams: number;
   weightVerdict: WeightVerdict;
   weightReason: string;
   overallPass: boolean;
@@ -145,9 +157,11 @@ export interface EightWeekAirlinePassStat {
   airlineNameKo: string;
   totalCatalogMentions: number;
   passCount: number;
-  warnSideCount: number;
+  advisoryCount: number;
   failOversizeCount: number;
   passRate: number;
+  officialPassCount: number;
+  officialPassRate: number;
   failRate: number;
 }
 
@@ -159,19 +173,36 @@ export interface ModelMentionSummary {
   latestSurfaces: string[];
 }
 
+export interface AmbiguousMentionExample {
+  weekStart: string;
+  surface: string;
+  entityName: string;
+  status: 'ambiguous_sku' | 'unverified_spec';
+  reason: string;
+}
+
 export interface EightWeekDiscoveryStats {
   questionSlug: string;
   questionText: string;
   weeksIncluded: string[];
   totalOkResponses: number;
+  totalExtractedEntities: number;
+  responsesWithConfirmedSku: number;
+  responsesWithoutConfirmedSku: number;
+  confirmedSkuMentions: number;
+  ambiguousSkuMentions: number;
+  unverifiedSpecMentions: number;
   usOversizeResponseCount: number;
   usOversizeResponseRate: number;
   wheelHandleMentionCount: number;
   wheelHandleOmissionCount: number;
   wheelHandleOmissionRate: number;
-  airlineRuleMentionCount: number;
-  airlineRuleOmissionCount: number;
-  airlineRuleOmissionRate: number;
+  airlineCheckAdvisedCount: number;
+  airlineCheckAdvisedRate: number;
+  specificAirlineNamedCount: number;
+  specificAirlineNamedRate: number;
+  specificAirlineWithLimitCount: number;
+  specificAirlineWithLimitRate: number;
   dimensionMentionCount: number;
   weightMentionCount: number;
   totalMatchedModelMentions: number;
@@ -184,13 +215,15 @@ export interface EightWeekDiscoveryStats {
     modelNameKo: string;
     excerpt: string;
     hasWheelHandleNote: boolean;
-    hasAirlineRuleNote: boolean;
+    hasAirlineCheckAdvice: boolean;
+    hasSpecificAirlineLimit: boolean;
     isUsOversize: boolean;
   }>;
+  ambiguousExamples: AmbiguousMentionExample[];
 }
 
 export interface EditionBundle {
-  schemaVersion: 1;
+  schemaVersion: 2;
   revision: string;
   categorySlug: string;
   primaryQuestionSlug: string;
@@ -218,6 +251,42 @@ export interface EditionPointer {
   bundlePath: string;
 }
 
+export interface ClientMatchedEntity {
+  modelKey: string;
+  entitySlug: string;
+  entityName: string;
+  excerpt: string;
+}
+
+export interface ClientUnresolvedEntity {
+  entityName: string;
+  status: 'ambiguous_sku' | 'unverified_spec';
+  reason: string;
+}
+
+export interface ClientLatestResponse {
+  modelId: string;
+  surface: string;
+  weekStart: string;
+  status: string;
+  rawExcerpt: string;
+  hasWheelHandleNote: boolean;
+  hasAirlineCheckAdvice: boolean;
+  hasSpecificAirlineLimit: boolean;
+  matchedEntities: ClientMatchedEntity[];
+  unresolvedEntities: ClientUnresolvedEntity[];
+}
+
+export interface ClientArenaPayload {
+  revision: string;
+  measurementWeek: string;
+  weeksIncluded: string[];
+  primaryQuestionSlug: string;
+  primaryQuestionText: string;
+  latestResponses: ClientLatestResponse[];
+  discovery: EightWeekDiscoveryStats;
+}
+
 export interface AiGateLineupItem {
   modelId: string;
   surface: string;
@@ -229,9 +298,11 @@ export interface AiGateLineupItem {
     test: GateTestResult;
     entitySlug: string;
   }>;
+  unresolvedEntities: ClientUnresolvedEntity[];
   rawExcerpt: string;
   hasWheelHandleNote: boolean;
-  hasAirlineRuleNote: boolean;
+  hasAirlineCheckAdvice: boolean;
+  hasSpecificAirlineLimit: boolean;
   genrankQuestionUrl: string;
 }
 

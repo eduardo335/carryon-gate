@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 const querySchema = z.object({
   airline: z.string().min(1),
   model: z.string().optional(),
+  custom: z.enum(['0', '1']).optional(),
   expanded: z.enum(['0', '1']).optional(),
   personal: z.coerce.number().min(0).max(20).optional(),
   packed: z.coerce.number().min(0).max(30).optional(),
@@ -24,6 +25,7 @@ export async function GET(req: NextRequest) {
   const parsed = querySchema.safeParse({
     airline: sp.get('airline') ?? '',
     model: sp.get('model') ?? undefined,
+    custom: sp.get('custom') ?? undefined,
     expanded: sp.get('expanded') ?? undefined,
     personal: sp.get('personal') ?? undefined,
     packed: sp.get('packed') ?? undefined,
@@ -51,13 +53,22 @@ export async function GET(req: NextRequest) {
 
   let input;
   let modelKey: string | null = null;
+  const hasCustomDims =
+    data.h !== undefined && data.w !== undefined && data.d !== undefined && data.kg !== undefined;
 
-  if (data.h !== undefined && data.w !== undefined && data.d !== undefined && data.kg !== undefined) {
+  if (data.custom === '1' && !hasCustomDims) {
+    return NextResponse.json(
+      { error: 'CUSTOM_DIMENSIONS_REQUIRED', message: 'custom=1일 때 h,w,d,kg가 모두 필요합니다.' },
+      { status: 400 },
+    );
+  }
+
+  if (hasCustomDims) {
     input = {
-      hCm: data.h,
-      wCm: data.w,
-      dCm: data.d,
-      weightKg: data.kg,
+      hCm: data.h as number,
+      wCm: data.w as number,
+      dCm: data.d as number,
+      weightKg: data.kg as number,
       label: '사용자 직접 입력',
       expandedDCm: null,
     };
@@ -107,6 +118,7 @@ export async function GET(req: NextRequest) {
     airline: {
       code: airline.code,
       nameKo: airline.nameKo,
+      ruleMode: airline.ruleMode,
       maxH: airline.maxH,
       maxW: airline.maxW,
       maxD: airline.maxD,

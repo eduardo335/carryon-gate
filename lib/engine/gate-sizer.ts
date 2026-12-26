@@ -11,8 +11,30 @@ import type {
   WeightVerdict,
 } from '@/lib/types';
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
+function toMm(cm: number): number {
+  return Math.round(cm * 10);
+}
+
+function toCm(mm: number): number {
+  return mm / 10;
+}
+
+function toGrams(kg: number): number {
+  return Math.round(kg * 1000);
+}
+
+function toKgDisplay(grams: number): number {
+  return Math.round(grams / 10) / 100;
+}
+
+function formatCm(mm: number): string {
+  return (mm / 10).toFixed(1);
+}
+
+function formatGramsAsKg(grams: number): string {
+  const abs = Math.abs(grams);
+  const s = abs % 100 === 0 ? (abs / 1000).toFixed(1) : (abs / 1000).toFixed(2);
+  return grams < 0 ? `-${s}` : s;
 }
 
 export function evaluateGateTest(
@@ -21,103 +43,132 @@ export function evaluateGateTest(
   options: { expanded?: boolean; personalItemKg?: number; packedKg?: number } = {},
 ): GateTestResult {
   const isExpanded = Boolean(options.expanded && input.expandedDCm && input.expandedDCm > input.dCm);
-  const effectiveH = round1(input.hCm);
-  const effectiveW = round1(input.wCm);
-  const effectiveD = round1(isExpanded && input.expandedDCm ? input.expandedDCm : input.dCm);
-  const sumCm = round1(effectiveH + effectiveW + effectiveD);
+  const hMm = toMm(input.hCm);
+  const wMm = toMm(input.wCm);
+  const dMm = toMm(isExpanded && input.expandedDCm ? input.expandedDCm : input.dCm);
+  const sumMm = hMm + wMm + dMm;
 
-  // Check overflow against airline frame axes (height/width/depth)
-  const overflowH = Math.max(0, round1(effectiveH - airline.maxH));
-  const overflowW = Math.max(0, round1(effectiveW - airline.maxW));
-  const overflowD = Math.max(0, round1(effectiveD - airline.maxD));
-  const overflowSum = Math.max(0, round1(sumCm - airline.maxSumCm));
+  const maxHMm = toMm(airline.maxH);
+  const maxWMm = toMm(airline.maxW);
+  const maxDMm = toMm(airline.maxD);
+  const maxSumMm = toMm(airline.maxSumCm);
 
-  const anySideOverflow = overflowH > 0 || overflowW > 0 || overflowD > 0;
+  const overflowHMm = Math.max(0, hMm - maxHMm);
+  const overflowWMm = Math.max(0, wMm - maxWMm);
+  const overflowDMm = Math.max(0, dMm - maxDMm);
+  const overflowSumMm = Math.max(0, sumMm - maxSumMm);
+
+  const eachSideOk = overflowHMm === 0 && overflowWMm === 0 && overflowDMm === 0;
+  const sumOk = overflowSumMm === 0;
+
+  const sideOverflowParts: string[] = [];
+  if (overflowHMm > 0) sideOverflowParts.push(`높이 +${formatCm(overflowHMm)}cm`);
+  if (overflowWMm > 0) sideOverflowParts.push(`가로 +${formatCm(overflowWMm)}cm`);
+  if (overflowDMm > 0) sideOverflowParts.push(`두께 +${formatCm(overflowDMm)}cm`);
+
   let sizeVerdict: GateSizeVerdict = 'PASS';
-  let sizeReason = `세 변(${effectiveH}×${effectiveW}×${effectiveD}cm, 합 ${sumCm}cm) 모두 ${airline.nameKo} 기준 이내`;
+  let fitAdvisory: string | null = null;
+  let sizeReason = `세 변(${toCm(hMm)}×${toCm(wMm)}×${toCm(dMm)}cm, 합 ${formatCm(sumMm)}cm) 모두 ${airline.nameKo} 공시 기준 이내`;
 
-  if (airline.ruleMode === 'sum_only') {
-    if (overflowSum > 0) {
+  if (airline.ruleMode === 'each_side_or_sum') {
+    // Official Korean Air rule: sum <= 115cm OR each side <= 55x40x20cm
+    if (eachSideOk) {
+      sizeVerdict = 'PASS';
+    } else if (sumOk) {
+      sizeVerdict = 'PASS_WITH_ADVISORY';
+      fitAdvisory = `공시 기준(합 ${airline.maxSumCm}cm 이내) 충족 · 단, 일반 규격 대비 ${sideOverflowParts.join(' · ')} 돌출로 기종별 선반 수납 주의`;
+      sizeReason = fitAdvisory;
+    } else {
       sizeVerdict = 'FAIL_OVERSIZE';
-      sizeReason = `세 변 합 ${sumCm}cm로 ${airline.nameKo} 상한(${airline.maxSumCm}cm)보다 +${overflowSum.toFixed(1)}cm 초과`;
-    } else if (anySideOverflow) {
-      sizeVerdict = 'WARN_SIDE_ONLY';
-      sizeReason = `합 ${sumCm}cm는 통과하지만 권장 치수(${airline.maxH}×${airline.maxW}×${airline.maxD}cm)보다 한 변이 초과 — 선반 수납 주의`;
+      const parts = [...sideOverflowParts];
+      if (overflowSumMm > 0) parts.push(`합 +${formatCm(overflowSumMm)}cm`);
+      sizeReason = `${parts.join(' · ')} 초과로 ${airline.nameKo} 공시 규격(합 ${airline.maxSumCm}cm 또는 ${airline.maxH}×${airline.maxW}×${airline.maxD}cm) 미충족`;
+    }
+  } else if (airline.ruleMode === 'sum_only') {
+    // Official Peach rule: sum <= 115cm only (no artificial per-side penalty)
+    if (sumOk) {
+      sizeVerdict = 'PASS';
+      sizeReason = `세 변 합 ${formatCm(sumMm)}cm로 ${airline.nameKo} 공시 상한(${airline.maxSumCm}cm) 충족`;
+    } else {
+      sizeVerdict = 'FAIL_OVERSIZE';
+      sizeReason = `세 변 합 ${formatCm(sumMm)}cm로 ${airline.nameKo} 공시 상한(${airline.maxSumCm}cm)보다 +${formatCm(overflowSumMm)}cm 초과`;
     }
   } else if (airline.ruleMode === 'each_side_only') {
-    if (anySideOverflow) {
+    // Official AirAsia rule: 56x36x23cm per side
+    if (eachSideOk) {
+      sizeVerdict = 'PASS';
+      sizeReason = `각 변(${toCm(hMm)}×${toCm(wMm)}×${toCm(dMm)}cm) 모두 ${airline.nameKo} 공시 기준(${airline.maxH}×${airline.maxW}×${airline.maxD}cm) 이내`;
+    } else {
       sizeVerdict = 'FAIL_OVERSIZE';
-      const parts: string[] = [];
-      if (overflowH > 0) parts.push(`높이 +${overflowH.toFixed(1)}cm`);
-      if (overflowW > 0) parts.push(`가로 +${overflowW.toFixed(1)}cm`);
-      if (overflowD > 0) parts.push(`두께 +${overflowD.toFixed(1)}cm`);
-      sizeReason = `${parts.join(' · ')} 초과로 ${airline.nameKo} 철제틀(${airline.maxH}×${airline.maxW}×${airline.maxD}cm) 통과 불가`;
+      sizeReason = `${sideOverflowParts.join(' · ')} 초과로 ${airline.nameKo} 공시 규격(${airline.maxH}×${airline.maxW}×${airline.maxD}cm) 미충족`;
     }
   } else {
     // each_side_and_sum
-    if (overflowSum > 0 || overflowH > 2.5 || overflowW > 2.5) {
+    if (eachSideOk && sumOk) {
+      sizeVerdict = 'PASS';
+    } else {
       sizeVerdict = 'FAIL_OVERSIZE';
-      const parts: string[] = [];
-      if (overflowH > 0) parts.push(`높이 +${overflowH.toFixed(1)}cm`);
-      if (overflowW > 0) parts.push(`가로 +${overflowW.toFixed(1)}cm`);
-      if (overflowD > 0) parts.push(`두께 +${overflowD.toFixed(1)}cm`);
-      if (overflowSum > 0) parts.push(`합 +${overflowSum.toFixed(1)}cm`);
-      sizeReason = `${parts.join(' · ')} 초과로 ${airline.nameKo} 철제틀(${airline.maxH}×${airline.maxW}×${airline.maxD}cm) 통과 불가`;
-    } else if (anySideOverflow) {
-      sizeVerdict = 'WARN_SIDE_ONLY';
-      const parts: string[] = [];
-      if (overflowH > 0) parts.push(`높이 +${overflowH.toFixed(1)}cm`);
-      if (overflowW > 0) parts.push(`가로 +${overflowW.toFixed(1)}cm`);
-      if (overflowD > 0) parts.push(`두께 +${overflowD.toFixed(1)}cm`);
-      sizeReason = `세 변 합(${sumCm}cm)은 이내지만 ${parts.join(' · ')} 초과 — 탑승구 철제틀 걸림 위험`;
+      const parts = [...sideOverflowParts];
+      if (overflowSumMm > 0) parts.push(`합 +${formatCm(overflowSumMm)}cm`);
+      sizeReason = `${parts.join(' · ')} 초과로 ${airline.nameKo} 공시 규격(${airline.maxH}×${airline.maxW}×${airline.maxD}cm · 합 ${airline.maxSumCm}cm) 미충족`;
     }
   }
 
-  const personalItemInputKg = Math.max(0, round1(options.personalItemKg ?? 0));
-  const personalItemCountedKg = airline.combinedWithPersonalItem ? personalItemInputKg : 0;
-  const packedKg = Math.max(0, round1(options.packedKg ?? 0));
-  const emptyWeightKg = round1(input.weightKg);
-  const baseWeightKg = round1(emptyWeightKg + personalItemCountedKg);
-  const totalWeightKg = round1(baseWeightKg + packedKg);
-  const remainingClothesKg = round1(airline.maxWeightKg - baseWeightKg);
-  const remainingAfterPackedKg = round1(airline.maxWeightKg - totalWeightKg);
+  // Exact integer gram accounting — NEVER round before comparing!
+  const emptyWeightGrams = toGrams(input.weightKg);
+  const personalItemInputGrams = Math.max(0, toGrams(options.personalItemKg ?? 0));
+  const personalItemCountedGrams = airline.combinedWithPersonalItem ? personalItemInputGrams : 0;
+  const packedGrams = Math.max(0, toGrams(options.packedKg ?? 0));
+  const maxWeightGrams = toGrams(airline.maxWeightKg);
+
+  const baseWeightGrams = emptyWeightGrams + personalItemCountedGrams;
+  const totalWeightGrams = baseWeightGrams + packedGrams;
+  const remainingClothesGrams = maxWeightGrams - baseWeightGrams;
+  const remainingAfterPackedGrams = maxWeightGrams - totalWeightGrams;
 
   let weightVerdict: WeightVerdict = 'PASS';
-  let weightReason = `${totalWeightKg.toFixed(1)}kg / 허용 ${airline.maxWeightKg}kg (여유 ${remainingAfterPackedKg.toFixed(1)}kg)`;
+  let weightReason = `총 ${formatGramsAsKg(totalWeightGrams)}kg / 허용 ${airline.maxWeightKg}kg (여유 ${formatGramsAsKg(remainingAfterPackedGrams)}kg)`;
 
-  if (totalWeightKg > airline.maxWeightKg) {
+  if (totalWeightGrams > maxWeightGrams) {
     weightVerdict = 'OVERWEIGHT';
-    weightReason = `총 ${totalWeightKg.toFixed(1)}kg으로 ${airline.nameKo} ${airline.maxWeightKg}kg 제한 +${round1(totalWeightKg - airline.maxWeightKg).toFixed(1)}kg 초과`;
-  } else if (remainingAfterPackedKg <= 0.8) {
+    weightReason = `총 ${formatGramsAsKg(totalWeightGrams)}kg으로 ${airline.nameKo} ${airline.maxWeightKg}kg 제한 +${formatGramsAsKg(totalWeightGrams - maxWeightGrams)}kg 초과`;
+  } else if (remainingAfterPackedGrams <= 800) {
     weightVerdict = 'TIGHT';
-    weightReason = `총 ${totalWeightKg.toFixed(1)}kg으로 통과 가능하지만 여유 ${remainingAfterPackedKg.toFixed(1)}kg — 기념품·면세품 추가 주의`;
+    weightReason = `총 ${formatGramsAsKg(totalWeightGrams)}kg으로 통과 가능하나 여유 ${formatGramsAsKg(remainingAfterPackedGrams)}kg — 기념품·면세품 추가 주의`;
   }
+
+  const sizePassesOfficially = sizeVerdict === 'PASS' || sizeVerdict === 'PASS_WITH_ADVISORY';
 
   return {
     airlineCode: airline.code,
     airlineNameKo: airline.nameKo,
-    effectiveH,
-    effectiveW,
-    effectiveD,
-    sumCm,
-    overflowH,
-    overflowW,
-    overflowD,
-    overflowSum,
+    effectiveH: toCm(hMm),
+    effectiveW: toCm(wMm),
+    effectiveD: toCm(dMm),
+    sumCm: toCm(sumMm),
+    overflowH: airline.ruleMode === 'sum_only' ? 0 : toCm(overflowHMm),
+    overflowW: airline.ruleMode === 'sum_only' ? 0 : toCm(overflowWMm),
+    overflowD: airline.ruleMode === 'sum_only' ? 0 : toCm(overflowDMm),
+    overflowSum: toCm(overflowSumMm),
     sizeVerdict,
     sizeReason,
-    emptyWeightKg,
-    personalItemInputKg,
-    personalItemCountedKg,
-    packedKg,
-    baseWeightKg,
-    totalWeightKg,
+    fitAdvisory,
+    emptyWeightKg: toKgDisplay(emptyWeightGrams),
+    personalItemInputKg: toKgDisplay(personalItemInputGrams),
+    personalItemCountedKg: toKgDisplay(personalItemCountedGrams),
+    packedKg: toKgDisplay(packedGrams),
+    baseWeightKg: toKgDisplay(baseWeightGrams),
+    totalWeightKg: toKgDisplay(totalWeightGrams),
     maxWeightKg: airline.maxWeightKg,
-    remainingClothesKg,
-    remainingAfterPackedKg,
+    remainingClothesKg: toKgDisplay(remainingClothesGrams),
+    remainingAfterPackedKg: toKgDisplay(remainingAfterPackedGrams),
+    totalWeightGrams,
+    maxWeightGrams,
+    remainingClothesGrams,
+    remainingAfterPackedGrams,
     weightVerdict,
     weightReason,
-    overallPass: sizeVerdict === 'PASS' && weightVerdict !== 'OVERWEIGHT',
+    overallPass: sizePassesOfficially && weightVerdict !== 'OVERWEIGHT',
     isExpanded,
   };
 }
@@ -146,7 +197,7 @@ export function evaluateAllAirlinesForModel(
   options: { expanded?: boolean; personalItemKg?: number; packedKg?: number } = {},
 ): {
   passCount: number;
-  warnCount: number;
+  advisoryCount: number;
   failCount: number;
   total: number;
   results: Array<{ airline: AirlineRule; test: GateTestResult }>;
@@ -155,28 +206,31 @@ export function evaluateAllAirlinesForModel(
     airline,
     test: evaluateLuggage(spec, airline, options),
   }));
-  const passCount = results.filter((r) => r.test.sizeVerdict === 'PASS' && r.test.weightVerdict !== 'OVERWEIGHT').length;
-  const warnCount = results.filter((r) => r.test.sizeVerdict === 'WARN_SIDE_ONLY').length;
-  const failCount = results.filter((r) => r.test.sizeVerdict === 'FAIL_OVERSIZE' || r.test.weightVerdict === 'OVERWEIGHT').length;
-  return { passCount, warnCount, failCount, total: results.length, results };
+  const passCount = results.filter(
+    (r) => (r.test.sizeVerdict === 'PASS' || r.test.sizeVerdict === 'PASS_WITH_ADVISORY') && r.test.weightVerdict !== 'OVERWEIGHT',
+  ).length;
+  const advisoryCount = results.filter((r) => r.test.sizeVerdict === 'PASS_WITH_ADVISORY').length;
+  const failCount = results.filter(
+    (r) => r.test.sizeVerdict === 'FAIL_OVERSIZE' || r.test.weightVerdict === 'OVERWEIGHT',
+  ).length;
+  return { passCount, advisoryCount, failCount, total: results.length, results };
 }
 
 function sizeScore(verdict: GateSizeVerdict): number {
   if (verdict === 'PASS') return 3;
-  if (verdict === 'WARN_SIDE_ONLY') return 2;
+  if (verdict === 'PASS_WITH_ADVISORY') return 2;
   return 1;
 }
 
 export function buildRankInversionTable(
-  bundle: EditionBundle | null,
+  discovery: EditionBundle['discovery'] | null,
   airline: AirlineRule,
   personalItemKg: number,
 ): RankInversionRow[] {
+  if (!discovery) return [];
   const mentionMap = new Map<string, { mentions: number; rank: number }>();
-  if (bundle) {
-    for (const item of bundle.discovery.modelMentions) {
-      mentionMap.set(item.modelKey, { mentions: item.mentions8w, rank: item.mentionRank });
-    }
+  for (const item of discovery.modelMentions) {
+    mentionMap.set(item.modelKey, { mentions: item.mentions8w, rank: item.mentionRank });
   }
 
   const baseRows = LUGGAGE_CATALOG.map((spec, idx) => {
@@ -190,11 +244,10 @@ export function buildRankInversionTable(
     };
   });
 
-  // Sort by real airline fit first, then remaining clothes weight descending
   const sortedByFit = [...baseRows].sort((a, b) => {
     const diff = sizeScore(b.test.sizeVerdict) - sizeScore(a.test.sizeVerdict);
     if (diff !== 0) return diff;
-    return b.test.remainingClothesKg - a.test.remainingClothesKg;
+    return b.test.remainingClothesGrams - a.test.remainingClothesGrams;
   });
 
   const fitRankMap = new Map<string, number>();
@@ -224,7 +277,7 @@ export function findBestPassingAlternative(
     .sort((a, b) => {
       const diff = sizeScore(b.test.sizeVerdict) - sizeScore(a.test.sizeVerdict);
       if (diff !== 0) return diff;
-      return b.test.remainingClothesKg - a.test.remainingClothesKg;
+      return b.test.remainingClothesGrams - a.test.remainingClothesGrams;
     });
   return scored[0]?.spec ?? LUGGAGE_CATALOG[0];
 }

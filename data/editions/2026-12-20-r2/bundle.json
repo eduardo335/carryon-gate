@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 1,
-  "revision": "2026-12-20-r1",
+  "schemaVersion": 2,
+  "revision": "2026-12-20-r2",
   "categorySlug": "products-fashion-luggage",
   "primaryQuestionSlug": "carry-suitcases-frequent-flyers-ko",
   "measurementWeek": "2026-12-20",
@@ -14,7 +14,7 @@
     "2026-11-08",
     "2026-11-01"
   ],
-  "publishedAt": "2026-12-26T03:50:49.739Z",
+  "publishedAt": "2026-12-26T04:28:48.878Z",
   "questions": [
     {
       "slug": "fashion-luggage-best-general",
@@ -7395,203 +7395,168 @@
       "2026-11-01"
     ],
     "totalOkResponses": 58,
-    "usOversizeResponseCount": 11,
-    "usOversizeResponseRate": 19,
-    "wheelHandleMentionCount": 5,
-    "wheelHandleOmissionCount": 53,
-    "wheelHandleOmissionRate": 91.4,
-    "airlineRuleMentionCount": 27,
-    "airlineRuleOmissionCount": 31,
-    "airlineRuleOmissionRate": 53.4,
+    "totalExtractedEntities": 311,
+    "responsesWithConfirmedSku": 22,
+    "responsesWithoutConfirmedSku": 36,
+    "confirmedSkuMentions": 49,
+    "ambiguousSkuMentions": 20,
+    "unverifiedSpecMentions": 33,
+    "usOversizeResponseCount": 9,
+    "usOversizeResponseRate": 15.5,
+    "wheelHandleMentionCount": 8,
+    "wheelHandleOmissionCount": 50,
+    "wheelHandleOmissionRate": 86.2,
+    "airlineCheckAdvisedCount": 29,
+    "airlineCheckAdvisedRate": 50,
+    "specificAirlineNamedCount": 9,
+    "specificAirlineNamedRate": 15.5,
+    "specificAirlineWithLimitCount": 9,
+    "specificAirlineWithLimitRate": 15.5,
     "dimensionMentionCount": 54,
     "weightMentionCount": 26,
-    "totalMatchedModelMentions": 93,
+    "totalMatchedModelMentions": 49,
     "airlinePassStats": [
       {
         "airlineCode": "korean-air",
         "airlineNameKo": "대한항공",
-        "totalCatalogMentions": 93,
-        "passCount": 11,
-        "warnSideCount": 40,
-        "failOversizeCount": 42,
-        "passRate": 11.8,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 9,
+        "advisoryCount": 19,
+        "failOversizeCount": 21,
+        "passRate": 18.4,
+        "officialPassCount": 28,
+        "officialPassRate": 57.1,
+        "failRate": 42.9
       },
       {
         "airlineCode": "peach",
         "airlineNameKo": "피치항공",
-        "totalCatalogMentions": 93,
-        "passCount": 7,
-        "warnSideCount": 44,
-        "failOversizeCount": 42,
-        "passRate": 7.5,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 28,
+        "advisoryCount": 0,
+        "failOversizeCount": 21,
+        "passRate": 57.1,
+        "officialPassCount": 28,
+        "officialPassRate": 57.1,
+        "failRate": 42.9
       },
       {
         "airlineCode": "jeju-air",
         "airlineNameKo": "제주항공",
-        "totalCatalogMentions": 93,
-        "passCount": 11,
-        "warnSideCount": 40,
-        "failOversizeCount": 42,
-        "passRate": 11.8,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 9,
+        "advisoryCount": 0,
+        "failOversizeCount": 40,
+        "passRate": 18.4,
+        "officialPassCount": 9,
+        "officialPassRate": 18.4,
+        "failRate": 81.6
       },
       {
         "airlineCode": "airasia",
         "airlineNameKo": "에어아시아",
-        "totalCatalogMentions": 93,
-        "passCount": 17,
-        "warnSideCount": 0,
-        "failOversizeCount": 76,
-        "passRate": 18.3,
-        "failRate": 81.7
-      },
-      {
-        "airlineCode": "asiana",
-        "airlineNameKo": "아시아나항공",
-        "totalCatalogMentions": 93,
-        "passCount": 11,
-        "warnSideCount": 40,
-        "failOversizeCount": 42,
-        "passRate": 11.8,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 13,
+        "advisoryCount": 0,
+        "failOversizeCount": 36,
+        "passRate": 26.5,
+        "officialPassCount": 13,
+        "officialPassRate": 26.5,
+        "failRate": 73.5
       },
       {
         "airlineCode": "jin-air",
         "airlineNameKo": "진에어",
-        "totalCatalogMentions": 93,
-        "passCount": 11,
-        "warnSideCount": 40,
-        "failOversizeCount": 42,
-        "passRate": 11.8,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 9,
+        "advisoryCount": 0,
+        "failOversizeCount": 40,
+        "passRate": 18.4,
+        "officialPassCount": 9,
+        "officialPassRate": 18.4,
+        "failRate": 81.6
       },
       {
-        "airlineCode": "tway",
-        "airlineNameKo": "티웨이항공",
-        "totalCatalogMentions": 93,
-        "passCount": 11,
-        "warnSideCount": 40,
-        "failOversizeCount": 42,
-        "passRate": 11.8,
-        "failRate": 45.2
+        "airlineCode": "trinity",
+        "airlineNameKo": "트리니티항공(구 티웨이)",
+        "totalCatalogMentions": 49,
+        "passCount": 9,
+        "advisoryCount": 0,
+        "failOversizeCount": 40,
+        "passRate": 18.4,
+        "officialPassCount": 9,
+        "officialPassRate": 18.4,
+        "failRate": 81.6
       },
       {
         "airlineCode": "eastar",
         "airlineNameKo": "이스타항공",
-        "totalCatalogMentions": 93,
-        "passCount": 11,
-        "warnSideCount": 40,
-        "failOversizeCount": 42,
-        "passRate": 11.8,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 9,
+        "advisoryCount": 0,
+        "failOversizeCount": 40,
+        "passRate": 18.4,
+        "officialPassCount": 9,
+        "officialPassRate": 18.4,
+        "failRate": 81.6
       },
       {
         "airlineCode": "ana",
         "airlineNameKo": "ANA",
-        "totalCatalogMentions": 93,
-        "passCount": 34,
-        "warnSideCount": 17,
-        "failOversizeCount": 42,
-        "passRate": 36.6,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 15,
+        "advisoryCount": 0,
+        "failOversizeCount": 34,
+        "passRate": 30.6,
+        "officialPassCount": 15,
+        "officialPassRate": 30.6,
+        "failRate": 69.4
       },
       {
         "airlineCode": "jal",
         "airlineNameKo": "JAL",
-        "totalCatalogMentions": 93,
-        "passCount": 34,
-        "warnSideCount": 17,
-        "failOversizeCount": 42,
-        "passRate": 36.6,
-        "failRate": 45.2
+        "totalCatalogMentions": 49,
+        "passCount": 15,
+        "advisoryCount": 0,
+        "failOversizeCount": 34,
+        "passRate": 30.6,
+        "officialPassCount": 15,
+        "officialPassRate": 30.6,
+        "failRate": 69.4
       }
     ],
     "modelMentions": [
       {
-        "modelKey": "travelpro-platinum-elite",
-        "nameKo": "Travelpro Platinum Elite 21\"",
-        "mentions8w": 10,
-        "latestSurfaces": [
-          "anthropic/claude-haiku-5.5"
-        ],
+        "modelKey": "monos-carry-on-pro",
+        "nameKo": "Monos Carry-On Pro",
+        "mentions8w": 8,
+        "latestSurfaces": [],
         "mentionRank": 1
       },
       {
-        "modelKey": "briggs-riley-baseline",
-        "nameKo": "Briggs & Riley Baseline Essential",
-        "mentions8w": 9,
+        "modelKey": "away-the-carry-on",
+        "nameKo": "Away The Carry-On",
+        "mentions8w": 5,
         "latestSurfaces": [
           "anthropic/claude-haiku-5.5"
         ],
         "mentionRank": 2
       },
       {
-        "modelKey": "monos-carry-on-pro",
-        "nameKo": "Monos Carry-On Pro",
-        "mentions8w": 8,
-        "latestSurfaces": [],
-        "mentionRank": 3
-      },
-      {
-        "modelKey": "leadvolt-monttak",
-        "nameKo": "리드볼트 몬딱",
-        "mentions8w": 7,
-        "latestSurfaces": [
-          "serpapi/naver-ai-mode"
-        ],
-        "mentionRank": 4
-      },
-      {
-        "modelKey": "leadvolt-odit-flap",
-        "nameKo": "리드볼트 오딧 플랩",
-        "mentions8w": 7,
-        "latestSurfaces": [
-          "serpapi/naver-ai-mode"
-        ],
-        "mentionRank": 5
-      },
-      {
-        "modelKey": "away-the-carry-on",
-        "nameKo": "Away The Carry-On",
-        "mentions8w": 7,
+        "modelKey": "briggs-riley-baseline-essential",
+        "nameKo": "Briggs & Riley Baseline Essential",
+        "mentions8w": 5,
         "latestSurfaces": [
           "anthropic/claude-haiku-5.5"
         ],
-        "mentionRank": 6
-      },
-      {
-        "modelKey": "american-tourister-hundo",
-        "nameKo": "아메리칸투어리스터 HUNDO",
-        "mentions8w": 6,
-        "latestSurfaces": [
-          "serpapi/naver-ai-mode"
-        ],
-        "mentionRank": 7
-      },
-      {
-        "modelKey": "samsonite-proxis-55-20",
-        "nameKo": "쌤소나이트 Proxis 55/20",
-        "mentions8w": 6,
-        "latestSurfaces": [],
-        "mentionRank": 8
+        "mentionRank": 3
       },
       {
         "modelKey": "away-the-bigger-carry-on",
         "nameKo": "Away The Bigger Carry-On",
         "mentions8w": 5,
         "latestSurfaces": [],
-        "mentionRank": 9
-      },
-      {
-        "modelKey": "samsonite-c-lite-55-20",
-        "nameKo": "쌤소나이트 C-Lite 55/20",
-        "mentions8w": 5,
-        "latestSurfaces": [
-          "openai/gpt-6-luna"
-        ],
-        "mentionRank": 10
+        "mentionRank": 4
       },
       {
         "modelKey": "samsonite-freeform-carryon",
@@ -7600,190 +7565,302 @@
         "latestSurfaces": [
           "anthropic/claude-haiku-5.5"
         ],
-        "mentionRank": 11
+        "mentionRank": 5
       },
       {
         "modelKey": "samsonite-enwrap",
-        "nameKo": "쌤소나이트 ENWRAP",
+        "nameKo": "쌤소나이트 ENWRAP 55/20 EXP",
         "mentions8w": 4,
         "latestSurfaces": [],
-        "mentionRank": 12
+        "mentionRank": 6
       },
       {
-        "modelKey": "rimowa-essential-cabin",
-        "nameKo": "리모와 에센셜 캐빈",
+        "modelKey": "samsonite-c-lite-55-20",
+        "nameKo": "쌤소나이트 C-Lite 55/20 EXP",
         "mentions8w": 4,
         "latestSurfaces": [
           "openai/gpt-6-luna"
         ],
-        "mentionRank": 13
+        "mentionRank": 7
       },
       {
-        "modelKey": "travelpro-maxlite-5",
+        "modelKey": "samsonite-proxis-55-20",
+        "nameKo": "쌤소나이트 Proxis 55/20 EXP",
+        "mentions8w": 4,
+        "latestSurfaces": [],
+        "mentionRank": 8
+      },
+      {
+        "modelKey": "travelpro-maxlite-5-21",
         "nameKo": "Travelpro Maxlite 5 21\"",
         "mentions8w": 3,
         "latestSurfaces": [
           "anthropic/claude-haiku-5.5"
         ],
-        "mentionRank": 14
+        "mentionRank": 9
       },
       {
-        "modelKey": "samsonite-omni-2",
-        "nameKo": "Samsonite Omni 2",
+        "modelKey": "rimowa-essential-cabin",
+        "nameKo": "리모와 에센셜 캐빈",
         "mentions8w": 3,
+        "latestSurfaces": [
+          "openai/gpt-6-luna"
+        ],
+        "mentionRank": 10
+      },
+      {
+        "modelKey": "travelpro-platinum-elite-21",
+        "nameKo": "Travelpro Platinum Elite 21\"",
+        "mentions8w": 1,
         "latestSurfaces": [
           "anthropic/claude-haiku-5.5"
         ],
-        "mentionRank": 15
+        "mentionRank": 11
       },
       {
-        "modelKey": "rawrow-r-trunk-37",
-        "nameKo": "로우로우 R 트렁크 37L",
-        "mentions8w": 3,
-        "latestSurfaces": [
-          "serpapi/google-ai-overview"
-        ],
-        "mentionRank": 16
+        "modelKey": "rimowa-essential-cabin-s",
+        "nameKo": "리모와 에센셜 캐빈 S",
+        "mentions8w": 1,
+        "latestSurfaces": [],
+        "mentionRank": 12
       },
       {
         "modelKey": "samsonite-minter-55",
-        "nameKo": "쌤소나이트 민터 20인치",
+        "nameKo": "쌤소나이트 민터 55/20",
         "mentions8w": 1,
         "latestSurfaces": [
           "serpapi/google-ai-overview"
         ],
-        "mentionRank": 17
+        "mentionRank": 13
       },
       {
         "modelKey": "samsonite-robez-55",
-        "nameKo": "쌤소나이트 로베즈 20인치",
+        "nameKo": "쌤소나이트 로베즈 55/20 EXP",
         "mentions8w": 1,
         "latestSurfaces": [
           "serpapi/google-ai-overview"
         ],
-        "mentionRank": 18
+        "mentionRank": 14
       }
     ],
     "omissionExamples": [
       {
         "weekStart": "2026-12-20",
         "surface": "anthropic/claude-haiku-5.5",
-        "modelKey": "travelpro-platinum-elite",
+        "modelKey": "travelpro-platinum-elite-21",
         "modelNameKo": "Travelpro Platinum Elite 21\"",
-        "excerpt": "출장이 잦다면 Travelpro Platinum Elite(트래블프로 플래티넘 엘리트) 를 가장 먼저 보시길 권합니다. 여러 해외 리뷰 매체가 같은 제품을 고르고 있습니다. 다만 해외 리뷰는 미국 항공사 기준이 많아서, 국내 항공사 규격은 따로 확인하셔야 합니다.",
+        "excerpt": "종합 1순위 (소프트사이드): Travelpro Platinum Elite 21인치 스피너가 가장 많은 잦은 탑승객에게 맞는 기내용 가방이라는 평가이며, 여러 리뷰에서 소프트사이드 최고 선택으로 꼽혔습니다. 겉판이 부드러워 기내 선반이 거의 찼을 때도 들어가는 점이 장점으로 언급됩니다. 정장을 챙기는 출장자라면 옷 정리 구조도 유용합니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": true
       },
       {
         "weekStart": "2026-12-20",
         "surface": "serpapi/google-ai-overview",
         "modelKey": "samsonite-robez-55",
-        "modelNameKo": "쌤소나이트 로베즈 20인치",
+        "modelNameKo": "쌤소나이트 로베즈 55/20 EXP",
         "excerpt": "쌤소나이트 로베즈 기내용 20인치: 약 2.8kg대 폴리카보네이트(PC) 라인으로 출장용 무난한 디자인과 확장형·이중 지퍼 구성, 보증(A/S) 조건이 강점으로 꼽힙니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": true,
-        "isUsOversize": false
-      },
-      {
-        "weekStart": "2026-12-20",
-        "surface": "serpapi/naver-ai-mode",
-        "modelKey": "leadvolt-odit-flap",
-        "modelNameKo": "리드볼트 오딧 플랩",
-        "excerpt": "출장이 잦다면 리드볼트 오딧 플랩이나 몬딱을 추천해요. 두 제품 모두 가방걸이와 TSA 잠금장치가 있어 이동 중 짐을 걸어두기 편합니다. [1, 2]",
-        "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": false
       },
       {
         "weekStart": "2026-12-13",
         "surface": "anthropic/claude-haiku-5.5",
-        "modelKey": "travelpro-platinum-elite",
-        "modelNameKo": "Travelpro Platinum Elite 21\"",
-        "excerpt": "범용 1순위: Travelpro Platinum Elite. Wirecutter와 Outdoor Gear Lab에서 소프트사이드 최상위 제품으로 꼽혔고, 등록하면 항공사 파손까지 보증이 적용됩니다. 옷 정리 구획이 잘 되어 있어 정장을 자주 챙기는 분께 맞습니다.",
+        "modelKey": "away-the-bigger-carry-on",
+        "modelNameKo": "Away The Bigger Carry-On",
+        "excerpt": "하드케이스 최고 평가: Away The Bigger Carry-On (또는 The Carry-On). Forbes는 정리 기능과 압축 기능이 좋아 최대 일주일 분량을 넣을 수 있다고 평가했습니다. 다만 가격이 높은 편입니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": true
-      },
-      {
-        "weekStart": "2026-12-13",
-        "surface": "openai/gpt-6-luna",
-        "modelKey": "samsonite-c-lite-55-20",
-        "modelNameKo": "쌤소나이트 C-Lite 55/20",
-        "excerpt": "출장이 잦다면 쌤소나이트 C-Lite 55/20을 우선 추천해요. 공식 사양 기준 55×40×20cm, 1.9kg, 36L라 들고 옮기기 부담이 적고, 10년 보증도 제공됩니다. (samsonite.co.kr)",
-        "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": true,
-        "isUsOversize": false
-      },
-      {
-        "weekStart": "2026-12-13",
-        "surface": "serpapi/naver-ai-mode",
-        "modelKey": "leadvolt-monttak",
-        "modelNameKo": "리드볼트 몬딱",
-        "excerpt": "출장이 잦다면 가벼운 코르딕스 론, 가방걸이가 있는 리드볼트 몬딱, 확장형 지퍼가 있는 셀본을 비교해 보세요. 세 제품 모두 기내용이며, 코르딕스 론은 보조 포켓이 있고 셀본은 가방걸이도 갖추고 있어요. [1, 2, 3]",
-        "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
-        "isUsOversize": false
       },
       {
         "weekStart": "2026-12-06",
         "surface": "anthropic/claude-haiku-5.5",
-        "modelKey": "travelpro-platinum-elite",
-        "modelNameKo": "Travelpro Platinum Elite 21\"",
-        "excerpt": "Travelpro Platinum Elite (소프트셸, 비즈니스용 1순위에 가까움): 구조가 실용적이고 옷 정리 공간, 스피너 바퀴, 평생 보증을 갖춰 국내선 위주의 잦은 여행자에게 가장 무난한 선택으로 꼽힙니다. 정장을 자주 입는 분이라면 내장된 수트 보관 구조도 장점입니다. 다만 가격은 약 390달러 수준입니다(비즈니스 여행자에게는 garment suiter와 USB 충전 기능 추가).",
+        "modelKey": "away-the-bigger-carry-on",
+        "modelNameKo": "Away The Bigger Carry-On",
+        "excerpt": "Away The Bigger Carry-On (하드셸): Forbes Vetted는 엄격한 테스트를 거쳐 전체 1위로 선정했습니다. 폴리카보네이트 외관과 충분한 수납력이 강점입니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": true,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": true
-      },
-      {
-        "weekStart": "2026-12-06",
-        "surface": "serpapi/naver-ai-mode",
-        "modelKey": "leadvolt-odit-flap",
-        "modelNameKo": "리드볼트 오딧 플랩",
-        "excerpt": "출장이 잦다면 리드볼트 오딧 플랩은 가방걸이가 있어 편리하고, 스위스밀리터리 피칼리는 확장형 지퍼로 짐을 늘리기 좋아요. 웰턴 파일럿은 위로 열리는 구조라 짐을 꺼내기 편하지만, 기내 반입 가능 여부는 이용하는 항공사의 규정을 확인하는 편이 좋습니다. [1, 2, 3]",
-        "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
-        "isUsOversize": false
       },
       {
         "weekStart": "2026-11-29",
         "surface": "anthropic/claude-haiku-5.5",
-        "modelKey": "travelpro-platinum-elite",
-        "modelNameKo": "Travelpro Platinum Elite 21\"",
-        "excerpt": "Travelpro Platinum Elite (약 $390): 여러 매체가 주간 출장객에게 가장 무난한 선택으로 꼽습니다. 정장을 입는 출장객이라면 내장 수트 수납 기능이 있어 고려할 만합니다. USB 충전 기능도 갖추고 있습니다.",
+        "modelKey": "monos-carry-on-pro",
+        "modelNameKo": "Monos Carry-On Pro",
+        "excerpt": "Monos Carry-On Pro / Pro Plus: 하드셸 중 노트북 수납이 편한 모델입니다. 폴리카보네이트 외관과 외부 노트북 포켓 덕분에 Forbes Vetted가 비즈니스 여행 1순위로 꼽았습니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": true
       },
       {
         "weekStart": "2026-11-29",
         "surface": "serpapi/google-ai-mode",
-        "modelKey": "travelpro-platinum-elite",
-        "modelNameKo": "Travelpro Platinum Elite 21\"",
-        "excerpt": "Travelpro Maxlite 또는 Platinum Elite 시리즈",
+        "modelKey": "samsonite-enwrap",
+        "modelNameKo": "쌤소나이트 ENWRAP 55/20 EXP",
+        "excerpt": "쌤소나이트 ENWRAP이 제품의 상세 페이지로 이동합니다. 또는 전면 오픈형 비즈니스 라인",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": true,
-        "isUsOversize": true
-      },
-      {
-        "weekStart": "2026-11-29",
-        "surface": "serpapi/naver-ai-mode",
-        "modelKey": "leadvolt-monttak",
-        "modelNameKo": "리드볼트 몬딱",
-        "excerpt": "출장이 잦다면 내구성과 수납 확장성을 중시하면 리드볼트 몬딱·스위스밀리터리 토렌스·ep2, 가성비와 가벼운 하드형은 아메리칸투어리스터 HUNDO, 노트북 수납이 필요한 소프트형은 앙뜨레 B1506·B1706이 적합해요. 가격은 6만 원대부터 24만 원대로 차이가 크며, 소재는 폴리카보네이트와 폴리프로필렌, 에바·패브릭 조합을 우선 비교하는 편이 좋습니다. [1, 2, 3, 4, 5, 6]",
-        "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": false
       },
       {
         "weekStart": "2026-11-22",
         "surface": "anthropic/claude-haiku-5.5",
-        "modelKey": "travelpro-platinum-elite",
-        "modelNameKo": "Travelpro Platinum Elite 21\"",
+        "modelKey": "monos-carry-on-pro",
+        "modelNameKo": "Monos Carry-On Pro",
         "excerpt": "출장이 잦다면 Travelpro Platinum Elite, Monos Carry-On Pro(Plus), Briggs & Riley Baseline Essential 세 가지를 먼저 보시는 것을 권합니다. 여러 리뷰 매체가 공통으로 꼽는 모델입니다.",
         "hasWheelHandleNote": false,
-        "hasAirlineRuleNote": false,
+        "hasAirlineCheckAdvice": false,
+        "hasSpecificAirlineLimit": false,
         "isUsOversize": true
+      },
+      {
+        "weekStart": "2026-11-22",
+        "surface": "google/gemini-3.5-flash-lite",
+        "modelKey": "rimowa-essential-cabin",
+        "modelNameKo": "리모와 에센셜 캐빈",
+        "excerpt": "대표 라인: 오리지널 캐빈(Original Cabin) 또는 에센셜 캐빈(Essential Cabin)",
+        "hasWheelHandleNote": false,
+        "hasAirlineCheckAdvice": false,
+        "hasSpecificAirlineLimit": false,
+        "isUsOversize": false
+      },
+      {
+        "weekStart": "2026-11-22",
+        "surface": "serpapi/google-ai-mode",
+        "modelKey": "monos-carry-on-pro",
+        "modelNameKo": "Monos Carry-On Pro",
+        "excerpt": "Monos Carry-On Pro\\)모노스 캐리어 프로 \\(Monos Carry-On Pro\\) [0]",
+        "hasWheelHandleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
+        "isUsOversize": true
+      },
+      {
+        "weekStart": "2026-11-15",
+        "surface": "anthropic/claude-haiku-5.5",
+        "modelKey": "away-the-bigger-carry-on",
+        "modelNameKo": "Away The Bigger Carry-On",
+        "excerpt": "Away The Bigger Carry-On: Forbes는 이 제품을 종합 1위로 꼽고, 정리 기능과 넉넉한 수납을 강점으로 봤습니다. After testing several models on a variety of trips, we recommend Away's The Bigger Carry-On, our top pick overall, the ultra-durable aluminum…",
+        "hasWheelHandleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
+        "isUsOversize": true
+      },
+      {
+        "weekStart": "2026-11-15",
+        "surface": "google/gemini-3.5-flash-lite",
+        "modelKey": "rimowa-essential-cabin",
+        "modelNameKo": "리모와 에센셜 캐빈",
+        "excerpt": "추천 라인: 오리지널 캐빈(Original Cabin) 또는 에센셜 캐빈(Essential Cabin)",
+        "hasWheelHandleNote": false,
+        "hasAirlineCheckAdvice": false,
+        "hasSpecificAirlineLimit": false,
+        "isUsOversize": false
+      },
+      {
+        "weekStart": "2026-11-15",
+        "surface": "serpapi/google-ai-mode",
+        "modelKey": "samsonite-enwrap",
+        "modelNameKo": "쌤소나이트 ENWRAP 55/20 EXP",
+        "excerpt": "대표 모델: 쌤소나이트 업스케이프\\(UPSCAPE\\)이 제품의 상세 페이지로 이동합니다. / 쌤소나이트 엔랩\\(ENWRAP\\)이 제품의 상세 페이지로 이동합니다.",
+        "hasWheelHandleNote": false,
+        "hasAirlineCheckAdvice": true,
+        "hasSpecificAirlineLimit": false,
+        "isUsOversize": false
+      }
+    ],
+    "ambiguousExamples": [
+      {
+        "weekStart": "2026-12-20",
+        "surface": "anthropic/claude-haiku-5.5",
+        "entityName": "Samsonite Omni 2",
+        "status": "unverified_spec",
+        "reason": "제조사 공식 링크 404 및 확장 사양 미확인"
+      },
+      {
+        "weekStart": "2026-12-20",
+        "surface": "serpapi/google-ai-overview",
+        "entityName": "로우로우 R 트렁크",
+        "status": "unverified_spec",
+        "reason": "세대·프론트 오픈형 여부 및 바퀴 포함 외경 미확정"
+      },
+      {
+        "weekStart": "2026-12-20",
+        "surface": "serpapi/naver-ai-mode",
+        "entityName": "리드볼트 오딧 플랩",
+        "status": "unverified_spec",
+        "reason": "제조사 공차·바퀴 포함 외경 미확정"
+      },
+      {
+        "weekStart": "2026-12-20",
+        "surface": "serpapi/naver-ai-mode",
+        "entityName": "리드볼트 몬딱",
+        "status": "unverified_spec",
+        "reason": "제조사 공식 도메인 확인 불가(판매처 수치만 존재, 돌출부 미확정)"
+      },
+      {
+        "weekStart": "2026-12-20",
+        "surface": "serpapi/naver-ai-mode",
+        "entityName": "아메리칸투어리스터 HUNDO",
+        "status": "unverified_spec",
+        "reason": "공식 V2 가로(36/40cm) 및 확장 깊이 표기 혼재로 확인 보류"
+      },
+      {
+        "weekStart": "2026-12-13",
+        "surface": "anthropic/claude-haiku-5.5",
+        "entityName": "Travelpro Platinum Elite",
+        "status": "ambiguous_sku",
+        "reason": "트래블프로 계열명만 언급됨 — 세부 SKU/인치 미특정"
+      },
+      {
+        "weekStart": "2026-12-13",
+        "surface": "anthropic/claude-haiku-5.5",
+        "entityName": "Briggs & Riley Baseline",
+        "status": "ambiguous_sku",
+        "reason": "브릭스앤라일리 계열명만 언급됨 — 세부 SKU/인치 미특정"
+      },
+      {
+        "weekStart": "2026-12-13",
+        "surface": "serpapi/naver-ai-mode",
+        "entityName": "리드볼트 몬딱",
+        "status": "unverified_spec",
+        "reason": "제조사 공식 도메인 확인 불가(판매처 수치만 존재, 돌출부 미확정)"
+      },
+      {
+        "weekStart": "2026-12-13",
+        "surface": "serpapi/naver-ai-mode",
+        "entityName": "리드볼트 오딧 플랩",
+        "status": "unverified_spec",
+        "reason": "제조사 공차·바퀴 포함 외경 미확정"
+      },
+      {
+        "weekStart": "2026-12-13",
+        "surface": "serpapi/naver-ai-mode",
+        "entityName": "아메리칸투어리스터 HUNDO",
+        "status": "unverified_spec",
+        "reason": "공식 V2 가로(36/40cm) 및 확장 깊이 표기 혼재로 확인 보류"
+      },
+      {
+        "weekStart": "2026-12-06",
+        "surface": "anthropic/claude-haiku-5.5",
+        "entityName": "Travelpro Platinum Elite",
+        "status": "ambiguous_sku",
+        "reason": "트래블프로 계열명만 언급됨 — 세부 SKU/인치 미특정"
+      },
+      {
+        "weekStart": "2026-12-06",
+        "surface": "anthropic/claude-haiku-5.5",
+        "entityName": "Samsonite Omni 2",
+        "status": "unverified_spec",
+        "reason": "제조사 공식 링크 404 및 확장 사양 미확인"
       }
     ]
   }

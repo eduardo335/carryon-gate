@@ -45,14 +45,14 @@ function getArg(name: string): string | undefined {
   return hit ? hit.slice(prefix.length) : undefined;
 }
 
-async function buildBundleFromApi(): Promise<EditionBundle> {
+async function buildBundleFromApi(customRev?: string): Promise<EditionBundle> {
   const runs = await fetchCompletedKoreanRuns(8);
-  if (runs.length === 0) {
-    throw new Error('NO_COMPLETED_KR_RUNS');
+  if (runs.length < 8) {
+    throw new Error(`INSUFFICIENT_KR_RUNS:${runs.length}`);
   }
 
   const latestWeek = runs[0].weekStart;
-  const revision = `${latestWeek}-r1`;
+  const revision = customRev || `${latestWeek}-r2`;
 
   console.log(`[refresh] Found ${runs.length} completed KR runs. Latest week: ${latestWeek}`);
 
@@ -96,7 +96,11 @@ async function buildBundleFromApi(): Promise<EditionBundle> {
       });
     } catch (err) {
       const code = err instanceof Error ? err.message : 'UNKNOWN';
-      console.warn(`[refresh] Skipping question ${q.slug}: ${code}`);
+      if (code === 'GENRANK_HTTP_404') {
+        console.warn(`[refresh] Skipping inactive question ${q.slug}: ${code}`);
+      } else {
+        throw new Error(`QUESTION_FETCH_FAILED:${q.slug}:${code}`);
+      }
     }
   }
 
@@ -108,7 +112,7 @@ async function buildBundleFromApi(): Promise<EditionBundle> {
   });
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     revision,
     categorySlug: CATEGORY_SLUG,
     primaryQuestionSlug: PRIMARY_QUESTION_SLUG,
@@ -240,21 +244,27 @@ async function publishBlob(bundle: EditionBundle): Promise<void> {
 
 function printSummary(bundle: EditionBundle): void {
   const d = bundle.discovery;
-  console.log('--- 8-WEEK DISCOVERY SUMMARY ---');
+  console.log('--- 8-WEEK AUDITED DISCOVERY SUMMARY ---');
   console.log(`Revision: ${bundle.revision} (weeks: ${bundle.weeksIncluded.length})`);
   console.log(`Questions loaded: ${bundle.questions.length}`);
   console.log(`Matrix rows: ${bundle.matrix.rows.length}`);
   console.log(`OK responses (primary 8w): ${d.totalOkResponses}`);
-  console.log(`US oversize responses: ${d.usOversizeResponseCount}/${d.totalOkResponses} (${d.usOversizeResponseRate}%)`);
+  console.log(`Total extracted entities: ${d.totalExtractedEntities}`);
+  console.log(`Responses w/ confirmed SKU: ${d.responsesWithConfirmedSku}/${d.totalOkResponses}`);
+  console.log(`Confirmed SKU mentions: ${d.confirmedSkuMentions} (ambiguous: ${d.ambiguousSkuMentions}, unverified spec: ${d.unverifiedSpecMentions})`);
+  console.log(`US oversize responses (confirmed SKU): ${d.usOversizeResponseCount}/${d.totalOkResponses} (${d.usOversizeResponseRate}%)`);
   console.log(`Wheel/handle omission: ${d.wheelHandleOmissionCount}/${d.totalOkResponses} (${d.wheelHandleOmissionRate}%)`);
-  console.log(`Airline rule omission: ${d.airlineRuleOmissionCount}/${d.totalOkResponses} (${d.airlineRuleOmissionRate}%)`);
-  console.log(`Matched catalog mentions: ${d.totalMatchedModelMentions}`);
-  const ke = d.airlinePassStats.find((s) => s.airlineCode === 'korean-air');
-  const peach = d.airlinePassStats.find((s) => s.airlineCode === 'peach');
-  if (ke) console.log(`Korean Air size pass: ${ke.passCount}/${ke.totalCatalogMentions} (${ke.passRate}%)`);
-  if (peach) console.log(`Peach size pass: ${peach.passCount}/${peach.totalCatalogMentions} (${peach.passRate}%)`);
-  console.log('Top mentioned models:');
-  for (const m of d.modelMentions.slice(0, 10)) {
+  console.log(`Airline check advised: ${d.airlineCheckAdvisedCount}/${d.totalOkResponses} (${d.airlineCheckAdvisedRate}%)`);
+  console.log(`Specific airline named: ${d.specificAirlineNamedCount}/${d.totalOkResponses} (${d.specificAirlineNamedRate}%)`);
+  console.log(`Specific airline + limit: ${d.specificAirlineWithLimitCount}/${d.totalOkResponses} (${d.specificAirlineWithLimitRate}%)`);
+  for (const code of ['korean-air', 'peach', 'jeju-air', 'airasia', 'ana']) {
+    const stat = d.airlinePassStats.find((s) => s.airlineCode === code);
+    if (stat) {
+      console.log(`  ${stat.airlineNameKo}: exact=${stat.passCount} advisory=${stat.advisoryCount} fail=${stat.failOversizeCount} / ${stat.totalCatalogMentions} (official=${stat.officialPassRate}%)`);
+    }
+  }
+  console.log('Confirmed model mentions:');
+  for (const m of d.modelMentions.filter((x) => x.mentions8w > 0)) {
     console.log(`  #${m.mentionRank} ${m.nameKo}: ${m.mentions8w}`);
   }
 }
@@ -266,16 +276,36 @@ async function main(): Promise<void> {
 
   const target = getArg('target') || 'local';
   const fromLocal = getArg('from-local');
+  const reanalyzeLocal = getArg('reanalyze-local');
+  const customRev = getArg('rev');
 
   let bundle: EditionBundle;
-  if (fromLocal) {
+  if (reanalyzeLocal) {
+    const resolved = path.resolve(process.cwd(), reanalyzeLocal);
+    const raw = await fs.readFile(resolved, 'utf8');
+    const source = JSON.parse(raw) as EditionBundle;
+    const discovery = analyzeEightWeekHistory({
+      questionSlug: source.primaryQuestionSlug,
+      questionText: source.discovery.questionText,
+      weeklyHistory: source.primaryWeeklyHistory,
+    });
+    bundle = {
+      ...source,
+      schemaVersion: 2,
+      revision: customRev || `${source.measurementWeek}-r2`,
+      publishedAt: new Date().toISOString(),
+      discovery,
+    };
+    delete bundle.storageSource;
+    console.log(`[refresh] Re-analyzed local bundle ${source.revision} -> ${bundle.revision}`);
+  } else if (fromLocal) {
     const resolved = path.resolve(process.cwd(), fromLocal);
     const raw = await fs.readFile(resolved, 'utf8');
     bundle = JSON.parse(raw) as EditionBundle;
     delete bundle.storageSource;
     console.log(`[refresh] Loaded local bundle ${bundle.revision} from ${fromLocal}`);
   } else {
-    bundle = await buildBundleFromApi();
+    bundle = await buildBundleFromApi(customRev);
   }
 
   printSummary(bundle);

@@ -22,11 +22,9 @@ export function GateSizerSvg({
   const [isDragging, setIsDragging] = useState(false);
   const dragStartY = useRef<number | null>(null);
 
-  const scale = 3.15; // px per cm for crisp side-by-side cage
-  const maxRefH = Math.max(airline.maxH, result.effectiveH, 62);
-  const baseLineY = 250;
+  const scale = 3.05;
+  const baseLineY = 236;
 
-  // Front view (H x W)
   const frontCageW = airline.maxW * scale;
   const frontCageH = airline.maxH * scale;
   const frontBagW = result.effectiveW * scale;
@@ -36,28 +34,28 @@ export function GateSizerSvg({
   const frontBagX = frontCageX + (frontCageW - frontBagW) / 2;
   const frontBagY = baseLineY - frontBagH;
 
-  // Side view (H x D)
   const sideCageW = airline.maxD * scale;
   const sideCageH = airline.maxH * scale;
   const sideBagW = result.effectiveD * scale;
   const sideBagH = result.effectiveH * scale;
   const sideCageX = 212;
   const sideCageY = baseLineY - sideCageH;
-  const sideBagX = sideCageX; // flush on left bar so right protrusion pops visually
+  const sideBagX = sideCageX;
   const sideBagY = baseLineY - sideBagH;
 
   const isFail = result.sizeVerdict === 'FAIL_OVERSIZE';
-  const isWarn = result.sizeVerdict === 'WARN_SIDE_ONLY';
-  const bagFill = isFail ? '#FEECEB' : isWarn ? '#FEF3C7' : '#E7F6F0';
-  const bagStroke = isFail ? '#C81E1E' : isWarn ? '#B45309' : '#047857';
+  const isAdv = result.sizeVerdict === 'PASS_WITH_ADVISORY';
+  const bagFill = isFail ? '#FEECEB' : isAdv ? '#FEF3C7' : '#E7F6F0';
+  const bagStroke = isFail ? '#C81E1E' : isAdv ? '#B45309' : '#047857';
+
   const stampText = isFail
-    ? '위탁 전환'
-    : isWarn
-      ? '두께 걸림 주의'
+    ? '공시 규격 초과'
+    : isAdv
+      ? '합산 통과 · 주의'
       : '기내 반입 통과';
   const stampClass = isFail
     ? 'gate-stamp-fail'
-    : isWarn
+    : isAdv
       ? 'gate-stamp-warn'
       : 'gate-stamp-pass';
 
@@ -82,8 +80,9 @@ export function GateSizerSvg({
     if (movedDown) onRequestDrop();
   };
 
-  const topOverflowFrontH = Math.max(0, frontBagH - frontCageH);
-  const sideOverflowD = Math.max(0, sideBagW - sideCageW);
+  const isSumOnly = airline.ruleMode === 'sum_only';
+  const topOverflowFrontH = isSumOnly ? 0 : Math.max(0, frontBagH - frontCageH);
+  const sideOverflowD = isSumOnly ? 0 : Math.max(0, sideBagW - sideCageW);
 
   return (
     <div
@@ -96,38 +95,34 @@ export function GateSizerSvg({
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerUp}
       role="region"
-      aria-label={`${airline.nameKo} 탑승구 철제틀 시뮬레이터`}
+      aria-label={`${airline.nameKo} 탑승구 규격틀 시뮬레이터`}
     >
-      {/* Top Metal Stencil Header */}
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs">
-        <div className="flex items-center gap-2 font-mono-num font-bold text-[var(--surface-steel)]">
+      {/* Dedicated non-overlapping verdict & rule header bar */}
+      <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line-boarding)] pb-2">
+        <div className="flex items-center gap-2 font-mono-num text-xs font-bold text-[var(--surface-steel)]">
           <span className="rounded bg-[var(--surface-steel)] px-1.5 py-0.5 text-[var(--accent-aviation)]">
             {airline.iata}
           </span>
           <span>
-            {airline.nameKo} 철제틀 · {airline.maxH}×{airline.maxW}×{airline.maxD}cm
+            {isSumOnly
+              ? `${airline.nameKo} · 세 변 합 ${airline.maxSumCm}cm`
+              : `${airline.nameKo} · ${airline.maxH}×${airline.maxW}×${airline.maxD}cm`}
           </span>
         </div>
-        <span className="hidden rounded bg-white/80 px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)] sm:inline">
-          아래로 끌어 내려 시험 가능
-        </span>
-      </div>
 
-      {/* Stamp overlay */}
-      <div className="pointer-events-none absolute right-3 top-11 z-20 sm:right-5 sm:top-12">
         <div
           key={`stamp-${dropSeq}-${result.sizeVerdict}-${airline.code}`}
-          className={`gate-stamp ${stampClass} animate-stamp-slam text-xs sm:text-sm`}
+          className={`gate-stamp ${stampClass} animate-stamp-slam text-xs`}
         >
-          <span>{isFail ? '✖' : isWarn ? '▲' : '✔'}</span>
+          <span>{isFail ? '✖' : isAdv ? '▲' : '✔'}</span>
           <span>{stampText}</span>
         </div>
       </div>
 
       {/* Dual-View SVG Metal Sizer Cage */}
       <svg
-        viewBox="0 0 340 284"
-        className="mx-auto h-auto w-full max-w-[460px] touch-none"
+        viewBox="0 0 340 272"
+        className="mx-auto h-auto w-full max-w-[440px] touch-none"
         role="img"
         aria-label={`${modelLabel} 정면 ${result.effectiveH}x${result.effectiveW}cm, 측면 두께 ${result.effectiveD}cm`}
       >
@@ -150,13 +145,13 @@ export function GateSizerSvg({
           측면 (높이 × 두께)
         </text>
 
-        {/* Draggable / Animated Suitcase Group */}
+        {/* Animated Suitcase Group */}
         <g
           key={`bag-${dropSeq}-${result.effectiveH}-${result.effectiveD}`}
           className={dropSeq > 0 ? 'animate-suitcase-drop' : undefined}
           style={{ transform: `translateY(${dragOffsetY}px)` }}
         >
-          {/* FRONT SUITCASE BODY */}
+          {/* FRONT SUITCASE */}
           <rect
             x={frontBagX}
             y={frontBagY + 6}
@@ -167,17 +162,13 @@ export function GateSizerSvg({
             stroke={bagStroke}
             strokeWidth="2.2"
           />
-          {/* Ribs on suitcase */}
           <line x1={frontBagX + frontBagW * 0.28} y1={frontBagY + 18} x2={frontBagX + frontBagW * 0.28} y2={baseLineY - 14} stroke={bagStroke} strokeOpacity="0.25" strokeWidth="2" />
           <line x1={frontBagX + frontBagW * 0.5} y1={frontBagY + 18} x2={frontBagX + frontBagW * 0.5} y2={baseLineY - 14} stroke={bagStroke} strokeOpacity="0.25" strokeWidth="2" />
           <line x1={frontBagX + frontBagW * 0.72} y1={frontBagY + 18} x2={frontBagX + frontBagW * 0.72} y2={baseLineY - 14} stroke={bagStroke} strokeOpacity="0.25" strokeWidth="2" />
-          {/* Top Handle */}
           <rect x={frontBagX + frontBagW / 2 - 16} y={frontBagY} width="32" height="7" rx="3" fill={bagStroke} />
-          {/* Wheels */}
           <circle cx={frontBagX + 16} cy={baseLineY - 3} r="5.5" fill="#181B20" />
           <circle cx={frontBagX + frontBagW - 16} cy={baseLineY - 3} r="5.5" fill="#181B20" />
 
-          {/* FRONT OVERFLOW ZONE (red hatch) */}
           {topOverflowFrontH > 0 && (
             <rect
               x={frontBagX}
@@ -191,7 +182,6 @@ export function GateSizerSvg({
             />
           )}
 
-          {/* Front Dimension Readout Inside Suitcase */}
           <text
             x={frontBagX + frontBagW / 2}
             y={baseLineY - frontBagH / 2 + 2}
@@ -204,7 +194,7 @@ export function GateSizerSvg({
             {result.effectiveH}×{result.effectiveW}
           </text>
 
-          {/* SIDE SUITCASE BODY */}
+          {/* SIDE SUITCASE */}
           <rect
             x={sideBagX}
             y={sideBagY + 6}
@@ -219,7 +209,6 @@ export function GateSizerSvg({
           <circle cx={sideBagX + 11} cy={baseLineY - 3} r="5" fill="#181B20" />
           <circle cx={sideBagX + sideBagW - 11} cy={baseLineY - 3} r="5" fill="#181B20" />
 
-          {/* SIDE OVERFLOW ZONE (protruding depth) */}
           {sideOverflowD > 0 && (
             <rect
               x={sideCageX + sideCageW}
@@ -246,59 +235,63 @@ export function GateSizerSvg({
           </text>
         </g>
 
-        {/* FRONT STEEL SIZER CAGE (drawn on top so collisions look physical) */}
+        {/* Reference Cage (dashed lightly for sum_only airlines) */}
         <rect
           x={frontCageX}
           y={frontCageY}
           width={frontCageW}
           height={frontCageH}
           fill="none"
-          stroke="#181B20"
-          strokeWidth="4.5"
-          strokeDasharray="none"
+          stroke={isSumOnly ? '#6B7280' : '#181B20'}
+          strokeWidth={isSumOnly ? '2.5' : '4.2'}
+          strokeDasharray={isSumOnly ? '6 4' : 'none'}
           rx="2"
         />
-        <rect
-          x={frontCageX}
-          y={frontCageY}
-          width={frontCageW}
-          height={frontCageH}
-          fill="none"
-          stroke="#F2B705"
-          strokeWidth="1.5"
-          strokeDasharray="7 5"
-          rx="2"
-        />
+        {!isSumOnly && (
+          <rect
+            x={frontCageX}
+            y={frontCageY}
+            width={frontCageW}
+            height={frontCageH}
+            fill="none"
+            stroke="#F2B705"
+            strokeWidth="1.4"
+            strokeDasharray="7 5"
+            rx="2"
+          />
+        )}
 
-        {/* SIDE STEEL SIZER CAGE */}
         <rect
           x={sideCageX}
           y={sideCageY}
           width={sideCageW}
           height={sideCageH}
           fill="none"
-          stroke="#181B20"
-          strokeWidth="4.5"
+          stroke={isSumOnly ? '#6B7280' : '#181B20'}
+          strokeWidth={isSumOnly ? '2.5' : '4.2'}
+          strokeDasharray={isSumOnly ? '6 4' : 'none'}
           rx="2"
         />
-        <rect
-          x={sideCageX}
-          y={sideCageY}
-          width={sideCageW}
-          height={sideCageH}
-          fill="none"
-          stroke="#F2B705"
-          strokeWidth="1.5"
-          strokeDasharray="7 5"
-          rx="2"
-        />
+        {!isSumOnly && (
+          <rect
+            x={sideCageX}
+            y={sideCageY}
+            width={sideCageW}
+            height={sideCageH}
+            fill="none"
+            stroke="#F2B705"
+            strokeWidth="1.4"
+            strokeDasharray="7 5"
+            rx="2"
+          />
+        )}
 
-        {/* CALIPER CALLOUTS */}
-        {result.overflowH > 0 && (
+        {/* Caliper Callouts */}
+        {!isSumOnly && result.overflowH > 0 && (
           <g>
             <rect
               x={frontCageX + frontCageW / 2 - 42}
-              y={Math.max(28, frontBagY - 24)}
+              y={Math.max(26, frontBagY - 22)}
               width="84"
               height="18"
               rx="4"
@@ -306,7 +299,7 @@ export function GateSizerSvg({
             />
             <text
               x={frontCageX + frontCageW / 2}
-              y={Math.max(40.5, frontBagY - 11.5)}
+              y={Math.max(38.5, frontBagY - 9.5)}
               textAnchor="middle"
               fill="#FFFFFF"
               fontSize="10.5"
@@ -318,11 +311,11 @@ export function GateSizerSvg({
           </g>
         )}
 
-        {result.overflowD > 0 && (
+        {!isSumOnly && result.overflowD > 0 && (
           <g>
             <rect
               x={Math.min(254, sideCageX + sideCageW + 4)}
-              y={Math.max(28, baseLineY - Math.min(maxRefH, 46) * scale + 18)}
+              y={Math.max(46, baseLineY - 120)}
               width="82"
               height="18"
               rx="4"
@@ -330,7 +323,7 @@ export function GateSizerSvg({
             />
             <text
               x={Math.min(295, sideCageX + sideCageW + 45)}
-              y={Math.max(40.5, baseLineY - Math.min(maxRefH, 46) * scale + 30.5)}
+              y={Math.max(58.5, baseLineY - 107.5)}
               textAnchor="middle"
               fill="#FFFFFF"
               fontSize="10.5"
@@ -343,11 +336,11 @@ export function GateSizerSvg({
         )}
 
         {/* Floor Axis Labels */}
-        <text x={frontCageX + frontCageW / 2} y="274" textAnchor="middle" fill="#181B20" fontSize="10.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-          틀 {airline.maxH}×{airline.maxW}cm
+        <text x={frontCageX + frontCageW / 2} y="262" textAnchor="middle" fill="#181B20" fontSize="10.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+          {isSumOnly ? '참고용 55×40' : `틀 ${airline.maxH}×${airline.maxW}cm`}
         </text>
-        <text x={sideCageX + sideCageW / 2} y="274" textAnchor="middle" fill="#181B20" fontSize="10.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
-          틀 두께 {airline.maxD}cm
+        <text x={sideCageX + sideCageW / 2} y="262" textAnchor="middle" fill="#181B20" fontSize="10.5" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+          {isSumOnly ? '합 115cm 기준' : `틀 두께 ${airline.maxD}cm`}
         </text>
       </svg>
 
@@ -356,14 +349,14 @@ export function GateSizerSvg({
         className={`mt-2 flex flex-col gap-1 rounded-lg border px-3 py-2 text-xs sm:flex-row sm:items-center sm:justify-between ${
           isFail
             ? 'border-red-300 bg-[var(--status-fail-bg)] text-red-900'
-            : isWarn
+            : isAdv
               ? 'border-amber-300 bg-[var(--status-warn-bg)] text-amber-950'
               : 'border-emerald-300 bg-[var(--status-pass-bg)] text-emerald-950'
         }`}
       >
         <span className="font-semibold">{result.sizeReason}</span>
         <span className="shrink-0 font-mono-num font-bold">
-          세 변 합 {result.sumCm.toFixed(1)} / {airline.maxSumCm}cm
+          합 {result.sumCm.toFixed(1)} / {airline.maxSumCm}cm
         </span>
       </div>
     </div>

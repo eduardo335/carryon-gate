@@ -4,65 +4,57 @@ import { getLuggageByKey } from '@/lib/catalog/luggage-catalog';
 import {
   buildRankInversionTable,
   evaluateAllAirlinesForModel,
+  evaluateGateTest,
   evaluateLuggage,
 } from '@/lib/engine/gate-sizer';
 
-describe('gate-sizer engine', () => {
-  it('flags US 21" Travelpro Platinum Elite as FAIL_OVERSIZE on Korean Air', () => {
-    const travelpro = getLuggageByKey('travelpro-platinum-elite')!;
-    const res = evaluateLuggage(travelpro, AIRLINE_MAP['korean-air']);
-    expect(res.sizeVerdict).toBe('FAIL_OVERSIZE');
-    expect(res.overflowH).toBeCloseTo(4.6, 1);
-    expect(res.overflowD).toBeCloseTo(2.8, 1);
-    expect(res.overflowSum).toBeCloseTo(4.2, 1);
-  });
-
-  it('flags sum=115cm depth=24cm Leadvolt Monttak as WARN_SIDE_ONLY on Korean Air', () => {
-    const monttak = getLuggageByKey('leadvolt-monttak')!;
-    const res = evaluateLuggage(monttak, AIRLINE_MAP['korean-air']);
+describe('gate-sizer v2 engine (official rules + integer mm/g)', () => {
+  it('passes Korean Air OR rule for sum=115cm with 24cm depth as PASS_WITH_ADVISORY', () => {
+    const enwrap = getLuggageByKey('samsonite-enwrap')!;
+    const res = evaluateLuggage(enwrap, AIRLINE_MAP['korean-air']);
     expect(res.sumCm).toBe(115);
-    expect(res.overflowSum).toBe(0);
-    expect(res.overflowD).toBe(4);
-    expect(res.sizeVerdict).toBe('WARN_SIDE_ONLY');
+    expect(res.sizeVerdict).toBe('PASS_WITH_ADVISORY');
+    expect(res.overallPass).toBe(true);
   });
 
-  it('passes Samsonite C-Lite 55/20 unexpanded and fails when expanded (+3cm)', () => {
+  it('evaluates Peach strictly on sum <= 115cm without artificial 50x40x25 penalty', () => {
     const clite = getLuggageByKey('samsonite-c-lite-55-20')!;
-    const normal = evaluateLuggage(clite, AIRLINE_MAP['korean-air'], { expanded: false });
-    const expanded = evaluateLuggage(clite, AIRLINE_MAP['korean-air'], { expanded: true });
+    const res = evaluateLuggage(clite, AIRLINE_MAP.peach, { expanded: false });
+    expect(res.sumCm).toBe(115);
+    expect(res.sizeVerdict).toBe('PASS');
+    expect(res.overflowH).toBe(0);
+  });
 
-    expect(normal.sizeVerdict).toBe('PASS');
-    expect(normal.sumCm).toBe(115);
-    expect(expanded.effectiveD).toBe(23);
+  it('uses integer gram arithmetic so 3.54 + 2.0 + 4.5 = 10.04kg fails 10kg limit', () => {
+    const res = evaluateGateTest(
+      { hCm: 55, wCm: 35, dCm: 20, weightKg: 3.54, label: '경계값 테스트' },
+      AIRLINE_MAP['korean-air'],
+      { personalItemKg: 2.0, packedKg: 4.5 },
+    );
+    expect(res.totalWeightGrams).toBe(10040);
+    expect(res.weightVerdict).toBe('OVERWEIGHT');
+    expect(res.overallPass).toBe(false);
+  });
+
+  it('calculates Briggs & Riley 4.6kg + 2.0kg laptop on Peach 7kg = 0.4kg remaining', () => {
+    const briggs = getLuggageByKey('briggs-riley-baseline-essential')!;
+    const peach = evaluateLuggage(briggs, AIRLINE_MAP.peach, { personalItemKg: 2.0, packedKg: 0 });
+    expect(peach.remainingClothesGrams).toBe(400);
+    expect(peach.remainingClothesKg).toBeCloseTo(0.4, 2);
+  });
+
+  it('fails Samsonite C-Lite 55/20 EXP when expanded (+3cm -> 118cm) and passes 8/9 unexpanded', () => {
+    const clite = getLuggageByKey('samsonite-c-lite-55-20')!;
+    const all = evaluateAllAirlinesForModel(clite);
+    expect(all.passCount).toBe(8);
+    expect(all.failCount).toBe(1); // AirAsia 40 > 36cm
+
+    const expanded = evaluateLuggage(clite, AIRLINE_MAP['korean-air'], { expanded: true });
     expect(expanded.sumCm).toBe(118);
     expect(expanded.sizeVerdict).toBe('FAIL_OVERSIZE');
   });
 
-  it('subtracts empty weight + laptop backpack on Peach 7kg combined vs Asiana 10kg separate', () => {
-    const briggs = getLuggageByKey('briggs-riley-baseline')!;
-    const peach = evaluateLuggage(briggs, AIRLINE_MAP.peach, { personalItemKg: 2.0, packedKg: 1.1 });
-    const asiana = evaluateLuggage(briggs, AIRLINE_MAP.asiana, { personalItemKg: 2.0, packedKg: 1.1 });
-
-    expect(peach.personalItemCountedKg).toBe(2.0);
-    expect(peach.remainingClothesKg).toBeCloseTo(0.6, 1);
-    expect(peach.weightVerdict).toBe('OVERWEIGHT');
-
-    expect(asiana.personalItemCountedKg).toBe(0);
-    expect(asiana.remainingClothesKg).toBeCloseTo(5.6, 1);
-    expect(asiana.weightVerdict).toBe('PASS');
-  });
-
-  it('ranks C-Lite 55/20 ahead of US oversize models in rank inversion board', () => {
-    const allC = evaluateAllAirlinesForModel(getLuggageByKey('samsonite-c-lite-55-20')!);
-    expect(allC.passCount).toBe(8);
-    expect(allC.warnCount).toBe(1); // Peach: sum 115 OK, guideline 50cm height
-    expect(allC.failCount).toBe(1); // AirAsia: 40cm > 36cm
-
-    const rowsKe = buildRankInversionTable(null, AIRLINE_MAP['korean-air'], 2.0);
-    expect(rowsKe[0].spec.key).toBe('samsonite-c-lite-55-20');
-
-    const rowsPeach = buildRankInversionTable(null, AIRLINE_MAP.peach, 2.0);
-    expect(rowsPeach[0].spec.key).toBe('leadvolt-odit-flap');
-    expect(rowsPeach[0].test.sizeVerdict).toBe('PASS');
+  it('returns empty rank inversion list when discovery bundle is missing', () => {
+    expect(buildRankInversionTable(null, AIRLINE_MAP['korean-air'], 2.0)).toEqual([]);
   });
 });

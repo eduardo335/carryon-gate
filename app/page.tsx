@@ -3,17 +3,14 @@ import Link from 'next/link';
 import { GateSizerArena } from '@/components/gate/GateSizerArena';
 import { AIRLINES, getAirlineByCode } from '@/lib/catalog/airlines';
 import { getLuggageByKey, LUGGAGE_CATALOG } from '@/lib/catalog/luggage-catalog';
+import { buildClientArenaPayload } from '@/lib/engine/client-payload';
 import { loadEditionBundle } from '@/lib/storage/blob-loader';
+import { parseCheckParams } from '@/lib/utils/check-state';
 import { CATEGORY_SLUG, genrankCategoryUrl, ogImageUrl, SITE_URL } from '@/lib/utils/urls';
 
 export const dynamic = 'force-dynamic';
 
 type PageSearchParams = Promise<Record<string, string | string[] | undefined>>;
-
-function pickParam(value: string | string[] | undefined): string | undefined {
-  if (typeof value === 'string') return value.trim() || undefined;
-  return undefined;
-}
 
 export async function generateMetadata({
   searchParams,
@@ -21,8 +18,7 @@ export async function generateMetadata({
   searchParams: PageSearchParams;
 }): Promise<Metadata> {
   const sp = await searchParams;
-  const airlineCode = pickParam(sp.airline);
-  const modelKey = pickParam(sp.model);
+  const { state, hasSharedParams } = parseCheckParams(sp);
 
   let hasStorage = true;
   try {
@@ -32,15 +28,13 @@ export async function generateMetadata({
     hasStorage = false;
   }
 
-  const airline = getAirlineByCode(airlineCode);
-  const model = getLuggageByKey(modelKey);
+  const airline = getAirlineByCode(state.airline);
+  const model = state.mode === 'catalog' ? getLuggageByKey(state.model) : null;
 
   const title =
-    airline && model
-      ? `${model.nameKo} × ${airline.nameKo} 탑승구 철제틀 통과 시험`
+    hasSharedParams && airline
+      ? `${state.mode === 'custom' ? `직접 입력 ${state.h}×${state.w}×${state.d}cm` : (model?.nameKo ?? '')} × ${airline.nameKo} 탑승구 시험`
       : '기내용이라며 — 공항 탑승구 철제틀·저울 통과 시험';
-
-  const ogType = airline && model ? 'check' : 'home';
 
   return {
     title,
@@ -50,11 +44,23 @@ export async function generateMetadata({
       title,
       images: [
         {
-          url: ogImageUrl({
-            type: ogType,
-            airline: airline?.code,
-            model: model?.key,
-          }),
+          url: ogImageUrl(
+            hasSharedParams
+              ? {
+                  type: 'check',
+                  airline: state.airline,
+                  model: state.mode === 'catalog' ? state.model : undefined,
+                  expanded: state.expanded,
+                  personal: state.personal,
+                  packed: state.packed,
+                  custom: state.mode === 'custom',
+                  h: state.h,
+                  w: state.w,
+                  d: state.d,
+                  kg: state.kg,
+                }
+              : { type: 'home' },
+          ),
           width: 1200,
           height: 630,
           alt: title,
@@ -70,12 +76,10 @@ export default async function HomePage({
   searchParams: PageSearchParams;
 }) {
   const sp = await searchParams;
-  const initialAirline = pickParam(sp.airline);
-  const initialModel = pickParam(sp.model);
-  const initialExpanded = pickParam(sp.expanded) === '1';
-  const personalRaw = Number(pickParam(sp.personal));
-  const packedRaw = Number(pickParam(sp.packed));
-  const hasSharedParams = Boolean(initialAirline || initialModel);
+  const { state, hasSharedParams } = parseCheckParams(sp, {
+    defaultPersonal: 2.0,
+    defaultPacked: 1.1,
+  });
 
   let bundle = null;
   try {
@@ -84,70 +88,68 @@ export default async function HomePage({
     bundle = null;
   }
 
+  const payload = bundle ? buildClientArenaPayload(bundle) : null;
+  const jejuStat = payload?.discovery.airlinePassStats.find((s) => s.airlineCode === 'jeju-air');
+  const keStat = payload?.discovery.airlinePassStats.find((s) => s.airlineCode === 'korean-air');
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <GateSizerArena
-        bundle={bundle}
-        initialAirline={initialAirline}
-        initialModel={initialModel}
-        initialExpanded={initialExpanded}
-        initialPersonalKg={Number.isFinite(personalRaw) && personalRaw >= 0 ? personalRaw : 2.0}
-        initialPackedKg={Number.isFinite(packedRaw) && packedRaw > 0 ? packedRaw : undefined}
+        payload={payload}
+        initialState={state}
         hasSharedParams={hasSharedParams}
       />
 
-      {/* SSR 8-Week Discovery Highlights */}
-      {bundle && (
+      {/* SSR 8-Week Audited Highlights */}
+      {payload && (
         <section className="boarding-panel-dark p-5 sm:p-6">
           <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <p className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--accent-aviation)]">
-                8-WEEK GENRANK DISCOVERY · {bundle.weeksIncluded[bundle.weeksIncluded.length - 1]} ~{' '}
-                {bundle.measurementWeek}
+                8주 실측 검산 · {payload.weeksIncluded[payload.weeksIncluded.length - 1]} ~{' '}
+                {payload.measurementWeek}
               </p>
               <h2 className="text-xl font-extrabold sm:text-2xl">
-                한국어 AI 추천 {bundle.discovery.totalOkResponses}건을 전수 대조해 발견한 숫자
+                응답 {payload.discovery.totalOkResponses}편 중 사양 확정{' '}
+                {payload.discovery.responsesWithConfirmedSku}편 ({payload.discovery.confirmedSkuMentions}건)
+                대조 결과
               </h2>
             </div>
             <Link
               href="/analysis"
               className="touch-target inline-flex items-center justify-center rounded-lg bg-[var(--accent-aviation)] px-4 py-2 text-xs font-extrabold text-[var(--surface-steel)]"
             >
-              8주 실측 리포트 전문 보기 →
+              8주 실측 리포트 보기 →
             </Link>
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            {(() => {
-              const keStat = bundle.discovery.airlinePassStats.find((s) => s.airlineCode === 'korean-air');
-              return (
-                <div className="rounded-xl border border-zinc-700 bg-[var(--surface-steel-soft)] p-4">
-                  <div className="text-xs text-zinc-300">대한항공 55×40×20 깔끔 통과</div>
-                  <div className="mt-1 font-mono-num text-3xl font-bold text-[#FCA5A5]">
-                    {keStat ? `${keStat.passRate}%` : '-'}
-                  </div>
-                  <div className="mt-1 font-mono-num text-xs text-zinc-400">
-                    {keStat ? `${keStat.passCount} / ${keStat.totalCatalogMentions}건 (초과 ${keStat.failOversizeCount} · 주의 ${keStat.warnSideCount})` : ''}
-                  </div>
-                </div>
-              );
-            })()}
             <div className="rounded-xl border border-zinc-700 bg-[var(--surface-steel-soft)] p-4">
-              <div className="text-xs text-zinc-300">바퀴·손잡이 포함 외경 미언급</div>
-              <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--accent-aviation)]">
-                {bundle.discovery.wheelHandleOmissionRate}%
+              <div className="text-xs text-zinc-300">제주·진에어 등 55×40×20 통과</div>
+              <div className="mt-1 font-mono-num text-3xl font-bold text-[#FCA5A5]">
+                {jejuStat ? `${jejuStat.officialPassRate}%` : '-'}
               </div>
               <div className="mt-1 font-mono-num text-xs text-zinc-400">
-                {bundle.discovery.wheelHandleOmissionCount} / {bundle.discovery.totalOkResponses}건 누락
+                {jejuStat ? `${jejuStat.officialPassCount} / ${jejuStat.totalCatalogMentions}건` : ''}
+                {keStat ? ` · 대한항공 합산기준 ${keStat.officialPassRate}%` : ''}
               </div>
             </div>
             <div className="rounded-xl border border-zinc-700 bg-[var(--surface-steel-soft)] p-4">
-              <div className="text-xs text-zinc-300">국내·LCC 항공사 규정 미언급</div>
+              <div className="text-xs text-zinc-300">바퀴·손잡이 포함 외경 미언급</div>
               <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--accent-aviation)]">
-                {bundle.discovery.airlineRuleOmissionRate}%
+                {payload.discovery.wheelHandleOmissionRate}%
               </div>
               <div className="mt-1 font-mono-num text-xs text-zinc-400">
-                {bundle.discovery.airlineRuleOmissionCount} / {bundle.discovery.totalOkResponses}건 누락
+                {payload.discovery.wheelHandleOmissionCount} / {payload.discovery.totalOkResponses}편 누락
+              </div>
+            </div>
+            <div className="rounded-xl border border-zinc-700 bg-[var(--surface-steel-soft)] p-4">
+              <div className="text-xs text-zinc-300">특정 항공사+치수/무게 연결 안내</div>
+              <div className="mt-1 font-mono-num text-3xl font-bold text-[var(--accent-aviation)]">
+                {payload.discovery.specificAirlineWithLimitRate}%
+              </div>
+              <div className="mt-1 font-mono-num text-xs text-zinc-400">
+                {payload.discovery.specificAirlineWithLimitCount} / {payload.discovery.totalOkResponses}편 (확인 권고 {payload.discovery.airlineCheckAdvisedRate}%)
               </div>
             </div>
           </div>
@@ -157,13 +159,13 @@ export default async function HomePage({
       {/* SEO Hub Links */}
       <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="boarding-card p-4">
-          <h3 className="text-sm font-extrabold">항공사별 공식 규정 &amp; 통과율</h3>
+          <h3 className="text-sm font-extrabold">9개 항공사 공식 규정 &amp; 통과표</h3>
           <ul className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
             {AIRLINES.map((a) => (
               <li key={a.code}>
                 <Link
                   href={`/airlines/${a.code}`}
-                  className="inline-block rounded-md border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-2 py-1 font-semibold hover:border-[var(--surface-steel)]"
+                  className="inline-flex min-h-[36px] items-center rounded-md border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-2.5 py-1 font-semibold hover:border-[var(--surface-steel)]"
                 >
                   {a.nameKo}
                 </Link>
@@ -173,13 +175,13 @@ export default async function HomePage({
         </div>
 
         <div className="boarding-card p-4">
-          <h3 className="text-sm font-extrabold">인기 기내용 캐리어 10개 항공사표</h3>
+          <h3 className="text-sm font-extrabold">제조사 사양 확인 {LUGGAGE_CATALOG.length}종</h3>
           <ul className="mt-2.5 flex flex-wrap gap-1.5 text-xs">
             {LUGGAGE_CATALOG.slice(0, 8).map((m) => (
               <li key={m.key}>
                 <Link
                   href={`/m/${m.key}`}
-                  className="inline-block rounded-md border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-2 py-1 font-semibold hover:border-[var(--surface-steel)]"
+                  className="inline-flex min-h-[36px] items-center rounded-md border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-2.5 py-1 font-semibold hover:border-[var(--surface-steel)]"
                 >
                   {m.nameKo}
                 </Link>
@@ -198,7 +200,7 @@ export default async function HomePage({
           <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold">
             <Link
               href={`/c/${CATEGORY_SLUG}`}
-              className="rounded-md bg-[var(--surface-steel)] px-3 py-1.5 text-[var(--accent-aviation)]"
+              className="touch-target inline-flex items-center rounded-md bg-[var(--surface-steel)] px-3 py-1.5 text-[var(--accent-aviation)]"
             >
               카테고리 전체 보기 →
             </Link>
@@ -206,7 +208,7 @@ export default async function HomePage({
               href={genrankCategoryUrl(CATEGORY_SLUG)}
               target="_blank"
               rel="noopener noreferrer"
-              className="rounded-md border border-[var(--surface-steel)] px-3 py-1.5"
+              className="touch-target inline-flex items-center rounded-md border border-[var(--surface-steel)] px-3 py-1.5"
             >
               GenRank 원문 ↗
             </a>
