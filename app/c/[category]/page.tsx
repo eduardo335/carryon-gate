@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { loadEditionBundle } from '@/lib/storage/blob-loader';
+import { DataStateNotice } from '@/components/ui/DataStateNotice';
+import { loadEditionResult } from '@/lib/storage/blob-loader';
 import { CATEGORY_SLUG, genrankCategoryUrl, genrankEntityUrl, ogImageUrl, SITE_URL } from '@/lib/utils/urls';
 
 export const dynamic = 'force-dynamic';
@@ -30,16 +31,12 @@ export default async function CategoryPage({ params }: { params: Params }) {
     notFound();
   }
 
-  let bundle = null;
-  try {
-    bundle = await loadEditionBundle();
-  } catch {
-    bundle = null;
-  }
+  const loadRes = await loadEditionResult();
+  const bundle = loadRes.status === 'ok' ? loadRes.bundle : null;
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
+      <div className="space-y-2 border-b-2 border-[var(--surface-steel)] pb-4">
         <p className="font-mono-num text-xs font-bold uppercase text-[var(--ink-muted)]">
           GENRANK CATEGORY · {CATEGORY_SLUG}
         </p>
@@ -47,57 +44,69 @@ export default async function CategoryPage({ params }: { params: Params }) {
           여행가방·캐리어 한국어 질문 {bundle?.questions.length ?? 0}선 &amp; 4주 매트릭스
         </h1>
         <p className="text-sm text-[var(--ink-muted)]">
-          측정 주: {bundle?.measurementWeek ?? '불러오는 중'} · 출처:{' '}
+          측정 주: {bundle?.measurementWeek ?? '확인 중'} ·{' '}
           <a
             href={genrankCategoryUrl(CATEGORY_SLUG)}
             target="_blank"
             rel="noopener noreferrer"
             className="font-semibold text-[var(--surface-steel)] underline underline-offset-2"
           >
-            GenRank.com 카테고리 원문 ↗
+            출처: GenRank.com 카테고리 원문 ↗
           </a>
         </p>
       </div>
 
-      {!bundle ? (
-        <div className="boarding-card p-6 text-center text-sm text-[var(--status-fail)]">
-          저장소에서 카테고리 데이터를 불러오지 못했습니다. 잠시 후 다시 시도하세요.
-        </div>
+      {loadRes.status === 'error' ? (
+        <DataStateNotice
+          variant="error"
+          title="카테고리 데이터를 불러오는 중 오류가 발생했습니다"
+          description={loadRes.reason}
+          retryHref={`/c/${CATEGORY_SLUG}`}
+        />
+      ) : loadRes.status === 'empty' || !bundle ? (
+        <DataStateNotice
+          variant="empty"
+          title="표시할 카테고리 질문이 비어 있습니다"
+          description={loadRes.status === 'empty' ? loadRes.reason : '저장된 측정 번들을 확인해 주세요.'}
+          retryHref={`/c/${CATEGORY_SLUG}`}
+        />
       ) : (
         <>
-          <section className="boarding-card p-4 sm:p-5">
-            <h2 className="mb-3 text-lg font-extrabold">카테고리 내 전체 질문</h2>
-            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+          <section className="space-y-3">
+            <h2 className="text-lg font-black">카테고리 내 전체 질문</h2>
+            <ul className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
               {bundle.questions.map((q) => (
-                <Link
-                  key={q.slug}
-                  href={`/q/${q.slug}`}
-                  className="flex flex-col justify-between rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3.5 transition hover:border-[var(--surface-steel)]"
-                >
-                  <div className="font-bold text-sm text-[var(--ink-primary)]">{q.text}</div>
-                  <div className="mt-2 flex items-center justify-between font-mono-num text-[11px] text-[var(--ink-muted)]">
-                    <span>응답 {q.responses.length}건 · {q.weekStart}</span>
-                    <span className="font-bold text-[var(--surface-steel)]">열어 보기 →</span>
-                  </div>
-                </Link>
+                <li key={q.slug}>
+                  <Link
+                    href={`/q/${q.slug}`}
+                    className="flex flex-col gap-1 px-4 py-3.5 hover:bg-[#faf8f2] sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <span className="text-sm font-bold text-[var(--ink-primary)]">{q.text}</span>
+                    <span className="shrink-0 font-mono-num text-[11px] text-[var(--ink-muted)]">
+                      응답 {q.responses.length}건 · {q.weekStart} · <strong className="text-[var(--surface-steel)]">열기 →</strong>
+                    </span>
+                  </Link>
+                </li>
               ))}
-            </div>
+            </ul>
           </section>
 
-          <section className="boarding-card p-4 sm:p-5">
-            <h2 className="mb-1 text-lg font-extrabold">4주 카테고리 언급 상위 엔티티</h2>
-            <p className="mb-4 text-xs text-[var(--ink-muted)]">
-              집계 주차: {bundle.matrix.weeks.join(', ') || bundle.measurementWeek}
-            </p>
-            <div className="space-y-2">
+          <section className="space-y-3">
+            <div>
+              <h2 className="text-lg font-black">4주 카테고리 언급 상위 엔티티</h2>
+              <p className="text-xs text-[var(--ink-muted)]">
+                집계 주차: {bundle.matrix.weeks.join(', ') || bundle.measurementWeek}
+              </p>
+            </div>
+            <ol className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
               {bundle.matrix.rows.slice(0, 15).map((row, idx) => (
-                <div
+                <li
                   key={row.entityId || row.entitySlug}
-                  className="flex flex-col gap-1.5 rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="flex h-6 w-6 items-center justify-center rounded bg-[var(--surface-steel)] font-mono-num text-xs font-bold text-[var(--accent-aviation)]">
-                      {idx + 1}
+                  <div className="flex items-center gap-3">
+                    <span className="inline-block w-6 font-mono-num text-xs font-bold text-[var(--ink-muted)]">
+                      #{idx + 1}
                     </span>
                     <span className="text-sm font-bold">{row.entityName}</span>
                   </div>
@@ -116,9 +125,9 @@ export default async function CategoryPage({ params }: { params: Params }) {
                       </a>
                     )}
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           </section>
         </>
       )}

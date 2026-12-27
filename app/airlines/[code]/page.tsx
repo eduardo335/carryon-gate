@@ -77,8 +77,9 @@ export default async function AirlineDetailPage({ params }: { params: Params }) 
         ))}
       </div>
 
-      <section className="boarding-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Perforated Boarding Pass Airline Header (NO 3-box grid!) */}
+      <section className="boarding-card overflow-hidden p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
           <div>
             <p className="font-mono-num text-xs font-bold text-[var(--ink-muted)]">
               {airline.iata} · {airline.category} · 규정 확인일 {airline.ruleCheckedAt}
@@ -95,32 +96,34 @@ export default async function AirlineDetailPage({ params }: { params: Params }) 
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-3 text-xs">
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] font-bold text-[var(--ink-muted)]">크기 규격</div>
-            <div className="mt-1 font-mono-num font-bold">
-              {airline.ruleMode === 'sum_only'
-                ? `세 변 합 ${airline.maxSumCm}cm 이내`
-                : airline.ruleMode === 'each_side_or_sum'
-                  ? `합 ${airline.maxSumCm}cm 또는 ${airline.maxH}×${airline.maxW}×${airline.maxD}cm`
-                  : airline.ruleMode === 'each_side_only'
-                    ? `각 변 ${airline.maxH}×${airline.maxW}×${airline.maxD}cm`
-                    : `${airline.maxH}×${airline.maxW}×${airline.maxD}cm · 합 ${airline.maxSumCm}cm`}
-            </div>
-            <div className="mt-1 text-[var(--ink-muted)]">{airline.sizeNote}</div>
+        <dl className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] text-xs">
+          <div className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[140px_1fr]">
+            <dt className="font-bold text-[var(--ink-muted)]">크기 규격</dt>
+            <dd>
+              <strong className="font-mono-num">
+                {airline.ruleMode === 'sum_only'
+                  ? `세 변 합 ${airline.maxSumCm}cm 이내`
+                  : airline.ruleMode === 'each_side_or_sum'
+                    ? `합 ${airline.maxSumCm}cm 또는 ${airline.maxH}×${airline.maxW}×${airline.maxD}cm`
+                    : airline.ruleMode === 'each_side_only'
+                      ? `각 변 ${airline.maxH}×${airline.maxW}×${airline.maxD}cm`
+                      : `${airline.maxH}×${airline.maxW}×${airline.maxD}cm · 합 ${airline.maxSumCm}cm`}
+              </strong>{' '}
+              <span className="text-[var(--ink-muted)]">— {airline.sizeNote}</span>
+            </dd>
           </div>
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] font-bold text-[var(--ink-muted)]">무게 한도</div>
-            <div className="mt-1 font-mono-num font-bold">
-              {airline.maxWeightKg}kg (보수 합산 기준)
-            </div>
-            <div className="mt-1 text-[var(--ink-muted)]">{airline.personalItemNote}</div>
+          <div className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[140px_1fr]">
+            <dt className="font-bold text-[var(--ink-muted)]">무게 한도</dt>
+            <dd>
+              <strong className="font-mono-num">{airline.maxWeightKg}kg (보수 합산 기준)</strong>{' '}
+              <span className="text-[var(--ink-muted)]">— {airline.personalItemNote}</span>
+            </dd>
           </div>
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] font-bold text-[var(--ink-muted)]">초과 시 안내</div>
-            <div className="mt-1 font-semibold text-[var(--status-fail)]">{airline.gateCheckFeeNote}</div>
+          <div className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[140px_1fr]">
+            <dt className="font-bold text-[var(--ink-muted)]">초과 시 안내</dt>
+            <dd className="font-semibold text-[var(--status-fail)]">{airline.gateCheckFeeNote}</dd>
           </div>
-        </div>
+        </dl>
 
         <div className="mt-4 flex flex-wrap gap-2 text-xs font-bold">
           <a
@@ -140,18 +143,18 @@ export default async function AirlineDetailPage({ params }: { params: Params }) 
         </div>
       </section>
 
-      <section className="boarding-card p-4 sm:p-5">
-        <h2 className="mb-3 text-lg font-extrabold">
+      <section className="space-y-3">
+        <h2 className="text-lg font-black">
           제조사 사양 확인 캐리어 {evaluations.length}종 대조 (노트북 백팩 2.0kg 가정)
         </h2>
-        <div className="space-y-2">
+        <div className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
           {evaluations.map(({ spec, test }) => {
             const isPass = test.sizeVerdict === 'PASS';
             const isAdv = test.sizeVerdict === 'PASS_WITH_ADVISORY';
             return (
               <div
                 key={spec.key}
-                className="flex flex-col gap-2 rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -162,29 +165,27 @@ export default async function AirlineDetailPage({ params }: { params: Params }) 
                       {spec.hCm}×{spec.wCm}×{spec.dCm}cm · 빈 {spec.weightKg}kg
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[var(--ink-muted)]">{test.sizeReason}</p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{test.sizeReason}</p>
                 </div>
 
-                <div className="flex shrink-0 flex-wrap items-center gap-2 font-mono-num text-xs font-bold">
-                  <span className="rounded border border-[var(--line-boarding)] bg-white px-2 py-1">
-                    옷 {test.remainingClothesKg.toFixed(1)}kg
-                  </span>
+                <div className="flex shrink-0 flex-wrap items-center gap-3 font-mono-num text-xs font-bold">
+                  <span>옷 {test.remainingClothesKg.toFixed(1)}kg</span>
                   <span
-                    className={`rounded px-2 py-1 ${
+                    className={
                       isPass
-                        ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]'
+                        ? 'text-[var(--status-pass)]'
                         : isAdv
-                          ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
-                          : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
-                    }`}
+                          ? 'text-[var(--status-warn)]'
+                          : 'text-[var(--status-fail)]'
+                    }
                   >
                     {isPass ? '규격 통과' : isAdv ? '합산 통과(주의)' : '규격 초과'}
                   </span>
                   <Link
                     href={checkSharePath({ airline: airline.code, model: spec.key, personal: 2.0, packed: 0 })}
-                    className="touch-target inline-flex items-center px-1 text-[11px] underline underline-offset-2"
+                    className="touch-target inline-flex items-center text-[11px] underline underline-offset-2"
                   >
-                    시험
+                    시험 →
                   </Link>
                 </div>
               </div>

@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
   const airlineParam = sp.get('airline') || undefined;
   const modelParam = sp.get('model') || undefined;
   const qParam = sp.get('q') || undefined;
+  const download = sp.get('download') === '1';
 
   const [bundle, fontData] = await Promise.all([
     loadEditionBundle().catch(() => null),
@@ -254,15 +255,36 @@ export async function GET(request: NextRequest) {
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              width: '290px',
-              height: '290px',
-              borderRadius: '24px',
+              width: '300px',
+              height: '300px',
+              borderRadius: '20px',
               border: `6px solid ${statColor}`,
               backgroundColor: '#23272F',
+              padding: '18px',
             }}
           >
-            <div style={{ fontSize: '58px', fontWeight: 700, color: statColor }}>{bigStat}</div>
-            <div style={{ fontSize: '22px', color: '#E5E7EB', marginTop: '12px' }}>{bigLabel}</div>
+            <div style={{ fontSize: '18px', color: '#9CA3AF', marginBottom: '12px', fontWeight: 700 }}>
+              {type === 'check' ? 'CLAIM TAG STAMP' : 'GATE VERDICT'}
+            </div>
+            <div style={{ fontSize: '54px', fontWeight: 700, color: statColor, textAlign: 'center' }}>
+              {bigStat}
+            </div>
+            <div style={{ fontSize: '21px', color: '#E5E7EB', marginTop: '12px', textAlign: 'center' }}>
+              {bigLabel}
+            </div>
+            <div style={{ display: 'flex', gap: '4px', marginTop: '20px', alignItems: 'center' }}>
+              {[10, 4, 8, 4, 14, 6, 4, 10, 6, 12, 4, 8, 10, 4, 12].map((w, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    width: `${w}px`,
+                    height: '26px',
+                    backgroundColor: idx % 2 === 0 ? '#E5E7EB' : 'transparent',
+                    display: 'flex',
+                  }}
+                />
+              ))}
+            </div>
           </div>
         </div>
 
@@ -277,7 +299,7 @@ export async function GET(request: NextRequest) {
           }}
         >
           <div>{hasKoFont ? '기내용이라며 · carryon-gate.vercel.app' : 'carryon-gate.vercel.app'}</div>
-          <div>Source: GenRank.com</div>
+          <div>{hasKoFont ? '출처: GenRank.com' : 'Source: GenRank.com'}</div>
         </div>
       </div>
     ),
@@ -288,11 +310,17 @@ export async function GET(request: NextRequest) {
     },
   );
 
+  const safeAirline = (airlineParam || 'gate').replace(/[^a-z0-9-]/gi, '');
+  const headers: Record<string, string> = {
+    'Content-Type': 'image/png',
+    'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=600',
+  };
+  if (download) {
+    headers['Content-Disposition'] = `attachment; filename="carryon-gate-${safeAirline}.png"`;
+  }
+
   return new Response(imageRes.body, {
     status: 200,
-    headers: {
-      'Content-Type': 'image/png',
-      'Cache-Control': 'public, max-age=300, s-maxage=300, stale-while-revalidate=600',
-    },
+    headers,
   });
 }

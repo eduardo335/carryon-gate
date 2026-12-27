@@ -45,14 +45,15 @@ export default async function ModelDetailPage({ params }: { params: Params }) {
 
   return (
     <div className="space-y-6">
-      <div className="boarding-card p-5">
-        <div className="flex flex-wrap items-start justify-between gap-3">
+      {/* Boarding Spec Strip (NO 4-box grid!) */}
+      <section className="boarding-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
           <div>
             <p className="font-mono-num text-xs font-bold text-[var(--ink-muted)]">
               {spec.brandKo} · 제조사 공개 사양 확인일 {spec.specCheckedAt}
             </p>
             <h1 className="mt-1 text-2xl font-black sm:text-3xl">{spec.nameKo}</h1>
-            <p className="mt-1 text-xs text-[var(--ink-muted)]">{spec.nameEn}</p>
+            <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{spec.nameEn}</p>
           </div>
           <div className="text-right">
             <div className="font-mono-num text-3xl font-extrabold text-[var(--surface-steel)]">
@@ -62,32 +63,30 @@ export default async function ModelDetailPage({ params }: { params: Params }) {
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 font-mono-num text-xs">
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] text-[var(--ink-muted)]">외경(H×W×D)</div>
-            <div className="mt-0.5 font-bold">
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 border-y border-[var(--surface-steel)] py-3 font-mono-num text-xs">
+          <div>
+            <dt className="text-[10px] font-bold text-[var(--ink-muted)]">외경 (H×W×D)</dt>
+            <dd className="text-sm font-black">
               {spec.hCm}×{spec.wCm}×{spec.dCm}cm
-            </div>
+            </dd>
           </div>
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] text-[var(--ink-muted)]">세 변 합</div>
-            <div className="mt-0.5 font-bold">
-              {(spec.hCm + spec.wCm + spec.dCm).toFixed(1)}cm
-            </div>
+          <div>
+            <dt className="text-[10px] font-bold text-[var(--ink-muted)]">세 변 합</dt>
+            <dd className="text-sm font-black">{(spec.hCm + spec.wCm + spec.dCm).toFixed(1)}cm</dd>
           </div>
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] text-[var(--ink-muted)]">빈 가방 무게</div>
-            <div className="mt-0.5 font-bold">{spec.weightKg.toFixed(2)}kg</div>
+          <div>
+            <dt className="text-[10px] font-bold text-[var(--ink-muted)]">빈 가방 무게</dt>
+            <dd className="text-sm font-black">{spec.weightKg.toFixed(2)}kg</dd>
           </div>
-          <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3">
-            <div className="text-[10px] text-[var(--ink-muted)]">확장 시 두께</div>
-            <div className="mt-0.5 font-bold">
+          <div>
+            <dt className="text-[10px] font-bold text-[var(--ink-muted)]">확장 시 두께</dt>
+            <dd className="text-sm font-black">
               {spec.expandedDCm
                 ? `${spec.expandedIsApprox ? '약 ' : ''}${spec.expandedDCm}cm (${expandedSummary?.passCount}/${expandedSummary?.total})`
                 : '비확장'}
-            </div>
+            </dd>
           </div>
-        </div>
+        </dl>
 
         <p className="mt-4 text-sm text-[var(--ink-primary)]">{spec.specNote}</p>
 
@@ -115,20 +114,20 @@ export default async function ModelDetailPage({ params }: { params: Params }) {
             GenRank 제품 페이지 ↗
           </a>
         </div>
-      </div>
+      </section>
 
-      <section className="boarding-card p-4 sm:p-5">
-        <h2 className="mb-3 text-lg font-extrabold">
+      <section className="space-y-3">
+        <h2 className="text-lg font-black">
           9개 항공사별 공시 규정 성적표 (노트북 백팩 2.0kg 합산 가정)
         </h2>
-        <div className="space-y-2">
+        <div className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
           {summary.results.map(({ airline, test }) => {
             const isPass = test.sizeVerdict === 'PASS';
             const isAdv = test.sizeVerdict === 'PASS_WITH_ADVISORY';
             return (
               <div
                 key={airline.code}
-                className="flex flex-col gap-2 rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -144,21 +143,19 @@ export default async function ModelDetailPage({ params }: { params: Params }) {
                         : `${airline.maxH}×${airline.maxW}×${airline.maxD}cm · ${airline.maxWeightKg}kg`}
                     </span>
                   </div>
-                  <p className="mt-1 text-xs text-[var(--ink-muted)]">{test.sizeReason}</p>
+                  <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{test.sizeReason}</p>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-2 font-mono-num text-xs font-bold">
-                  <span className="rounded border border-[var(--line-boarding)] bg-white px-2.5 py-1">
-                    옷 {test.remainingClothesKg.toFixed(1)}kg
-                  </span>
+                <div className="flex shrink-0 items-center gap-3 font-mono-num text-xs font-bold">
+                  <span>옷 {test.remainingClothesKg.toFixed(1)}kg</span>
                   <span
-                    className={`rounded px-2.5 py-1 ${
+                    className={
                       isPass
-                        ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]'
+                        ? 'text-[var(--status-pass)]'
                         : isAdv
-                          ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
-                          : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
-                    }`}
+                          ? 'text-[var(--status-warn)]'
+                          : 'text-[var(--status-fail)]'
+                    }
                   >
                     {isPass ? '규격 통과' : isAdv ? '합산 통과(주의)' : '규격 초과'}
                   </span>

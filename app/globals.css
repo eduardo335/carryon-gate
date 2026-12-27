@@ -54,6 +54,38 @@ body {
   border-radius: 14px;
 }
 
+.flap-strip {
+  background: linear-gradient(180deg, #1b1f26 0%, #14171c 100%);
+  color: #f9fafb;
+  border: 1.5px solid #101216;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.baggage-tag {
+  position: relative;
+  background-color: #fffef9;
+  border: 2px solid var(--surface-steel);
+  border-radius: 18px 18px 10px 10px;
+  box-shadow: 0 5px 0 rgba(24, 27, 32, 0.14);
+}
+
+.baggage-hole {
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background-color: var(--surface-boarding);
+  border: 2px solid var(--surface-steel);
+  box-shadow: inset 0 2px 3px rgba(24, 27, 32, 0.25);
+}
+
+.ledger-row {
+  border-bottom: 1px dashed var(--line-boarding);
+}
+
+.ledger-row:last-child {
+  border-bottom: 0;
+}
+
 .hazard-stripe {
   background-image: repeating-linear-gradient(
     -45deg,

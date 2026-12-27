@@ -39,35 +39,33 @@ export function LuggageScaleMeter({
   const statusColor = isOver ? '#C81E1E' : isTight ? '#B45309' : '#047857';
 
   const tshirtsLeft = Math.max(0, Math.floor(result.remainingClothesGrams / 180));
+  const denom = Math.max(result.maxWeightGrams, result.totalWeightGrams, 1);
+  const emptyPct = (Math.round(result.emptyWeightKg * 1000) / denom) * 100;
+  const personalPct = (Math.round(result.personalItemCountedKg * 1000) / denom) * 100;
+  const packedPct = (Math.round(result.packedKg * 1000) / denom) * 100;
+  const limitMarkerPct = (result.maxWeightGrams / denom) * 100;
 
   return (
-    <section className="boarding-card p-4 sm:p-5" aria-labelledby="scale-heading">
-      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+    <section
+      className="border-y-2 border-[var(--surface-steel)] bg-[var(--surface-card)] px-4 py-5 sm:rounded-2xl sm:border-2 sm:px-6"
+      aria-labelledby="scale-heading"
+    >
+      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2 border-b border-dashed border-[var(--line-boarding)] pb-3">
         <div>
-          <h2 id="scale-heading" className="text-lg font-extrabold tracking-tight sm:text-xl">
-            탑승구 저울 — 빈 캐리어 빼고 옷 몇 kg 남나?
+          <h2 id="scale-heading" className="text-lg font-black tracking-tight sm:text-xl">
+            탑승구 저울 — 빈 가방 빼고 옷 몇 kg 남나?
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
-            {airline.personalItemNote}
-          </p>
+          <p className="mt-0.5 text-xs text-[var(--ink-muted)]">{airline.personalItemNote}</p>
         </div>
-        <span
-          className={`rounded-md px-2.5 py-1 font-mono-num text-xs font-bold ${
-            isOver
-              ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
-              : isTight
-                ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
-                : 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]'
-          }`}
-        >
-          {airline.nameKo} 한도 {airline.maxWeightKg}kg
+        <span className="font-mono-num text-xs font-extrabold text-[var(--surface-steel)]">
+          한도 {airline.maxWeightKg}kg (보수 합산)
         </span>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-[260px_1fr] md:items-center">
-        {/* Mechanical Scale Gauge SVG */}
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-[248px_1fr] md:items-center">
+        {/* Mechanical Scale Gauge */}
         <div className="flex flex-col items-center rounded-xl border-2 border-[var(--surface-steel)] bg-[var(--surface-steel)] p-3 text-white">
-          <svg viewBox="0 0 240 132" className="h-auto w-full max-w-[240px]" aria-hidden="true">
+          <svg viewBox="0 0 240 132" className="h-auto w-full max-w-[230px]" aria-hidden="true">
             <path
               d="M 40 112 A 80 80 0 0 1 200 112"
               fill="none"
@@ -93,7 +91,15 @@ export function LuggageScaleMeter({
             >
               <line x1="120" y1="112" x2="120" y2="38" stroke="#F2B705" strokeWidth="4" strokeLinecap="round" />
             </g>
-            <text x={limitX} y={Math.max(14, limitY - 12)} textAnchor="middle" fill="#FCA5A5" fontSize="10" fontFamily="JetBrains Mono, monospace" fontWeight="700">
+            <text
+              x={limitX}
+              y={Math.max(14, limitY - 12)}
+              textAnchor="middle"
+              fill="#FCA5A5"
+              fontSize="10"
+              fontFamily="JetBrains Mono, monospace"
+              fontWeight="700"
+            >
               {airline.maxWeightKg}kg
             </text>
             <text x="34" y="127" textAnchor="middle" fill="#9CA3AF" fontSize="10" fontFamily="JetBrains Mono, monospace">
@@ -118,38 +124,68 @@ export function LuggageScaleMeter({
           </p>
         </div>
 
-        {/* Exact Tare + Personal + Packed Breakdown */}
+        {/* Proportional Stacked Weight Bar + Monospace Formula Strip (NO 3-box grid!) */}
         <div className="space-y-4">
-          <div className="grid grid-cols-3 gap-2 text-center">
-            <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-2.5">
-              <div className="text-[11px] text-[var(--ink-muted)]">빈 캐리어</div>
-              <div className="font-mono-num text-base font-bold">{result.emptyWeightKg.toFixed(2).replace(/0$/, '')}kg</div>
+          <div className="space-y-2">
+            <div className="relative h-5 w-full overflow-hidden rounded-full border border-[var(--surface-steel)] bg-[#e8e3d5]">
+              <div
+                className="absolute inset-y-0 left-0 bg-[#181b20]"
+                style={{ width: `${Math.min(100, emptyPct)}%` }}
+                title={`빈 캐리어 ${result.emptyWeightKg}kg`}
+              />
+              <div
+                className="absolute inset-y-0 bg-[#64748b]"
+                style={{
+                  left: `${Math.min(100, emptyPct)}%`,
+                  width: `${Math.min(100 - emptyPct, personalPct)}%`,
+                }}
+                title={`보조가방 ${result.personalItemCountedKg}kg`}
+              />
+              <div
+                className="absolute inset-y-0"
+                style={{
+                  left: `${Math.min(100, emptyPct + personalPct)}%`,
+                  width: `${Math.min(100 - emptyPct - personalPct, packedPct)}%`,
+                  backgroundColor: isOver ? '#c81e1e' : '#f2b705',
+                }}
+                title={`내용물 ${result.packedKg}kg`}
+              />
+              {isOver && (
+                <div
+                  className="pointer-events-none absolute inset-y-0 w-0.5 bg-white"
+                  style={{ left: `${Math.min(99, limitMarkerPct)}%` }}
+                  aria-hidden="true"
+                />
+              )}
             </div>
-            <div className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-2.5">
-              <div className="text-[11px] text-[var(--ink-muted)]">보조가방(합산)</div>
-              <div className="font-mono-num text-base font-bold">{result.personalItemCountedKg.toFixed(1)}kg</div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono-num text-xs">
+              <span className="text-[var(--ink-muted)]">
+                한도 <strong>{airline.maxWeightKg}</strong> − 빈 가방{' '}
+                <strong>{result.emptyWeightKg.toFixed(2).replace(/0$/, '')}</strong> − 보조가방{' '}
+                <strong>{result.personalItemCountedKg.toFixed(1)}</strong>
+              </span>
+              <span className="font-extrabold" style={{ color: statusColor }}>
+                = 옷 여유 {result.remainingClothesKg.toFixed(2).replace(/0$/, '')}kg
+                {result.remainingClothesGrams > 0 ? ` (티셔츠 약 ${tshirtsLeft}장)` : ' (초과)'}
+              </span>
             </div>
-            <div
-              className="rounded-lg border-2 p-2.5"
-              style={{
-                borderColor: statusColor,
-                backgroundColor: isOver ? '#FEECEB' : isTight ? '#FEF3C7' : '#E7F6F0',
-              }}
-            >
-              <div className="text-[11px] font-semibold" style={{ color: statusColor }}>
-                옷 넣을 수 있는 무게
-              </div>
-              <div className="font-mono-num text-base font-extrabold" style={{ color: statusColor }}>
-                {result.remainingClothesKg.toFixed(2).replace(/0$/, '')}kg
-              </div>
+
+            <div className="flex flex-wrap gap-3 text-[11px] text-[var(--ink-muted)]">
+              <span className="inline-flex items-center gap-1">
+                <i className="inline-block h-2.5 w-2.5 rounded-sm bg-[#181b20]" /> 빈 캐리어
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <i className="inline-block h-2.5 w-2.5 rounded-sm bg-[#64748b]" /> 보조가방
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <i className="inline-block h-2.5 w-2.5 rounded-sm bg-[#f2b705]" /> 담은 짐
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <i className="inline-block h-2.5 w-2.5 rounded-sm bg-[#e8e3d5] border border-zinc-400" /> 남은 한도
+              </span>
             </div>
           </div>
-
-          <p className="text-xs text-[var(--ink-muted)]">
-            {result.remainingClothesGrams <= 0
-              ? '빈 캐리어와 보조가방만 들어도 이미 한도를 초과했습니다. 옷을 넣기 어렵습니다.'
-              : `빈 가방·보조가방만으로 ${Math.round((result.baseWeightKg / airline.maxWeightKg) * 100)}%를 씁니다. (반팔 티셔츠 약 ${tshirtsLeft}장 분량 남음)`}
-          </p>
 
           {/* Personal Item Selector */}
           <div>
@@ -175,7 +211,7 @@ export function LuggageScaleMeter({
             </div>
           </div>
 
-          {/* Exact Packed Weight Control (Lossless round-trip!) */}
+          {/* Exact Packed Weight Control */}
           <div>
             <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold text-[var(--ink-primary)]">
@@ -224,22 +260,21 @@ export function LuggageScaleMeter({
             </div>
           </div>
 
-          {/* Save Boarding Pass Return-Trip Hook + .ics Calendar Reminder */}
           <div className="boarding-perforation flex flex-wrap items-center justify-between gap-2 pt-3">
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={onSaveBoardingPass}
-                className="touch-target inline-flex items-center gap-2 rounded-lg border-2 border-[var(--surface-steel)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
+                className="touch-target rounded-lg border-2 border-[var(--surface-steel)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
               >
-                <span>내 탑승권 수하물 카드 저장</span>
+                내 탑승권 수하물 카드 저장
               </button>
               <button
                 type="button"
                 onClick={onDownloadCalendarReminder}
-                className="touch-target inline-flex items-center gap-1.5 rounded-lg border border-[var(--surface-steel)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
+                className="touch-target rounded-lg border border-[var(--surface-steel)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
               >
-                <span>귀국 전날 재계산 알림 (.ics)</span>
+                귀국 전날 재계산 알림 (.ics)
               </button>
             </div>
             {savedPassNotice && (

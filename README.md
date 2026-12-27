@@ -91,14 +91,36 @@ GenRank API v2 한국어 `carry-suitcases-frequent-flyers-ko`의 최근 8주 정
 - **저장 구조 (`lib/storage/blob-loader.ts`):** Vercel Private Blob 불변 번들(`editions/{rev}/bundle.json`, `allowOverwrite: false`, `useCache: true`) + 포인터(`editions/latest.json`, `useCache: false`, 약한 ETag `W/` 제거 후 `ifMatch`)
 - **주간 자동 갱신:** [`.github/workflows/refresh-weekly.yml`](.github/workflows/refresh-weekly.yml) · [`scripts/refresh-edition.ts`](scripts/refresh-edition.ts) (`--reanalyze-local`, `--rev`, `--from-local` 지원)
 
-## 6. 로컬 실행 및 테스트
+## 6. 로컬 실행 방법 및 테스트
 
 ```bash
+# 1. 환경 변수 템플릿 복사 (GenRank API 수집 시 GENRANK_API_KEY 입력)
+cp .env.example .env.local
+
+# 2. 의존성 설치
 npm install
-npm test          # Vitest 23/23 (규정 OR/합산, 10.04kg·kg=0, 문맥 기반 항공사 지표, .ics 알림, 공유 왕복)
+
+# 3. 개발 서버 실행 (http://localhost:3000)
+npm run dev
+
+# 4. (선택) GenRank API v2 최신 8주 데이터 로컬 재수집
+npm run refresh:local
+
+# 5. 검증·빌드·프로덕션 실행
+npm test          # Vitest 단위·API 테스트 (규정 OR/합산, 10.04kg·kg=0, 문맥 기반 항공사 지표, .ics 알림, 저장소 상태 분기)
 npm run typecheck # TypeScript 정적 검사
 npm run build     # 프로덕션 빌드
+npm run start     # 프로덕션 서버 실행 (http://localhost:3000)
 ```
+
+> `data/editions/2026-12-20-r3/bundle.json` 로컬 번들이 포함되어 있어 API 키 없이도 `npm run dev`로 전체 화면과 규격틀·저울 시험을 바로 실행할 수 있습니다.
+
+### v3 주요 개선 사항 (2026-12-27)
+- **출처 가시화:** 첫 화면 상단 헤더 바와 푸터에 연속 링크 텍스트 `출처: GenRank.com` 고정 배치
+- **공항 수하물 판정 태그(`GateClaimTag`):** 스트랩 홀·바코드·절취선·AI 추천 원문 발췌·누락 경고·수하물 태그 PNG 저장(`/api/og?download=1`)·통과 대안 원클릭 교체 통합
+- **라이브 순차 철제틀 투입:** 대표 노선 4개(피치/제주/에어아시아/대한항공) 선택 후 이번 주 AI 추천 캐리어를 차례로 규격틀에 떨어뜨리며 실시간 통과/초과 집계
+- **안정성 강화:** `app/analysis/loading.tsx` + 1.5초 지연 응답 안내(`SlowResponseBanner`), `app/error.tsx`, `loadEditionResult()` 기반 빈 결과/오류 개별 안내 화면(`DataStateNotice`), 서버 재검산 1.2초 지연 상태 표시 (동적 경로의 실제 HTTP `404` 유지)
+- **반복 격자 제거:** 홈·저울·검수 대장·8주 리포트·항공사/모델 상세 전반에서 3~4칸 숫자 타일 및 카드 격자를 수평 대장·전광판 띠·누적 무게 막대·HTML 표로 개편
 
 ## 7. 공식 데이터 출처
 

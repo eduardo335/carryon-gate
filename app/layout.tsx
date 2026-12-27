@@ -81,22 +81,37 @@ export default function RootLayout({
               </Link>
             </nav>
           </div>
+          {/* Single contiguous attribution bar visible inside first fold on 375px & desktop */}
+          <div className="border-t border-zinc-800 bg-[#111418] px-4 py-1 text-[11px] text-zinc-300">
+            <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
+              <a
+                href={genrankCategoryUrl(CATEGORY_SLUG)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[var(--accent-aviation)] underline decoration-amber-400/60 underline-offset-2 hover:text-white"
+              >
+                출처: GenRank.com
+              </a>
+              <span className="truncate text-[10px] text-zinc-400 sm:text-[11px]">
+                항공사 공식 규정 대조 · 2026-12-26 확인
+              </span>
+            </div>
+          </div>
         </header>
 
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:py-7">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:py-6">{children}</main>
 
         <footer className="mt-12 border-t-2 border-[var(--surface-steel)] bg-[var(--surface-card)]">
           <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-6 text-xs text-[var(--ink-muted)] sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <p className="font-semibold text-[var(--ink-primary)]">
-                데이터 출처:{' '}
                 <a
                   href={genrankCategoryUrl(CATEGORY_SLUG)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="underline decoration-zinc-400 underline-offset-2 hover:text-[var(--ink-primary)]"
                 >
-                  GenRank.com
+                  출처: GenRank.com
                 </a>{' '}
                 (여행가방·캐리어 카테고리 · 한국어 측정 데이터)
               </p>

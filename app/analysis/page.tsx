@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { loadEditionBundle } from '@/lib/storage/blob-loader';
+import { DataStateNotice } from '@/components/ui/DataStateNotice';
+import { loadEditionResult } from '@/lib/storage/blob-loader';
 import { formatSurfaceLabel } from '@/lib/utils/surfaces';
 import { genrankQuestionUrl, ogImageUrl, PRIMARY_QUESTION_SLUG, SITE_URL } from '@/lib/utils/urls';
 
@@ -23,40 +24,43 @@ export const metadata: Metadata = {
 };
 
 export default async function AnalysisPage() {
-  let bundle = null;
-  try {
-    bundle = await loadEditionBundle();
-  } catch {
-    bundle = null;
-  }
+  const loadRes = await loadEditionResult();
 
-  if (!bundle) {
+  if (loadRes.status === 'error') {
     return (
-      <div className="boarding-card p-6 text-center">
-        <h1 className="text-xl font-extrabold">8주 실측 데이터를 불러올 수 없습니다</h1>
-        <p className="mt-2 text-sm text-[var(--ink-muted)]">
-          저장소 연결을 확인한 뒤 잠시 후 다시 시도해 주세요.
-        </p>
-        <Link href="/" className="touch-target mt-4 inline-flex items-center rounded-lg bg-[var(--surface-steel)] px-4 py-2 text-xs font-bold text-[var(--accent-aviation)]">
-          탑승구 철제틀로 돌아가기
-        </Link>
-      </div>
+      <DataStateNotice
+        variant="error"
+        title="8주 실측 데이터를 불러오는 중 오류가 발생했습니다"
+        description={loadRes.reason}
+        retryHref="/analysis"
+      />
     );
   }
 
-  const d = bundle.discovery;
+  if (loadRes.status === 'empty') {
+    return (
+      <DataStateNotice
+        variant="empty"
+        title="저장된 8주 실측 리포트가 비어 있습니다"
+        description={loadRes.reason}
+        retryHref="/analysis"
+      />
+    );
+  }
+
+  const d = loadRes.bundle.discovery;
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-2">
+    <div className="space-y-7">
+      <section className="space-y-2 border-b-2 border-[var(--surface-steel)] pb-5">
         <p className="font-mono-num text-xs font-bold uppercase text-[var(--ink-muted)]">
-          8주 실측 검산 · {d.weeksIncluded[d.weeksIncluded.length - 1]} ~ {d.weeksIncluded[0]}
+          8-WEEK AUDITED REPORT · {d.weeksIncluded[d.weeksIncluded.length - 1]} ~ {d.weeksIncluded[0]}
         </p>
-        <h1 className="text-2xl font-black sm:text-3xl">
+        <h1 className="text-2xl font-black leading-tight sm:text-3xl">
           AI 기내용 캐리어 응답 {d.totalOkResponses}편, 무엇을 확인했고 무엇이 빠졌나?
         </h1>
         <p className="text-sm text-[var(--ink-muted)]">
-          질문:{' '}
+          분석 질문:{' '}
           <a
             href={genrankQuestionUrl(PRIMARY_QUESTION_SLUG)}
             target="_blank"
@@ -66,77 +70,93 @@ export default async function AnalysisPage() {
             &ldquo;{d.questionText}&rdquo; ↗
           </a>
         </p>
-        <p className="rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-card)] px-3 py-2 text-xs leading-relaxed text-[var(--ink-primary)]">
+        <p className="text-xs leading-relaxed text-[var(--ink-primary)]">
           <strong>모집단 공개:</strong> 8주 정상 응답 <strong>{d.totalOkResponses}편</strong>(추출 엔티티{' '}
-          {d.totalExtractedEntities}건) 중, 제조사 공식 사양이 확인된 확정 SKU와 연결된{' '}
+          {d.totalExtractedEntities}건) 중 제조사 공식 사양이 확인된 확정 SKU와 연결된{' '}
           <strong>{d.responsesWithConfirmedSku}편</strong>의 중복 제거 언급{' '}
           <strong>{d.confirmedSkuMentions}건</strong>을 통과율 분모로 사용했습니다.
           품번·인치가 불명확한 계열명 언급 <strong>{d.ambiguousSkuMentions}건</strong>과 제조사 외경 미확정{' '}
-          <strong>{d.unverifiedSpecMentions}건</strong>은 통계 오염을 막기 위해 별도 분리했습니다.
+          <strong>{d.unverifiedSpecMentions}건</strong>은 별도 분리했습니다.
         </p>
       </section>
 
-      {/* Core Metric Cards */}
-      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="boarding-card p-4">
-          <div className="text-xs font-semibold text-[var(--ink-muted)]">바퀴·손잡이 포함 기준 누락</div>
-          <div className="mt-1 font-mono-num text-3xl font-extrabold text-[var(--status-warn)]">
-            {d.wheelHandleOmissionRate}%
+      {/* Horizontal Summary Ledger (NO 4-box KPI grid!) */}
+      <section aria-label="핵심 검산 지표 요약">
+        <dl className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3.5">
+            <dt className="text-sm font-bold text-[var(--ink-primary)]">
+              바퀴·손잡이 포함 외경 기준 누락
+            </dt>
+            <dd className="font-mono-num text-right">
+              <strong className="text-xl font-black text-[var(--status-warn)]">
+                {d.wheelHandleOmissionRate}%
+              </strong>
+              <span className="ml-2 text-xs text-[var(--ink-muted)]">
+                {d.wheelHandleOmissionCount}/{d.totalOkResponses}편 (언급 {d.wheelHandleMentionCount}편)
+              </span>
+            </dd>
           </div>
-          <div className="mt-1 font-mono-num text-xs text-[var(--ink-muted)]">
-            {d.wheelHandleOmissionCount} / {d.totalOkResponses}편 (언급 {d.wheelHandleMentionCount}편)
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3.5">
+            <dt className="text-sm font-bold text-[var(--ink-primary)]">
+              문단 내 특정 항공사명 + 허용 치수·무게 연결 안내
+            </dt>
+            <dd className="font-mono-num text-right">
+              <strong className="text-xl font-black text-[var(--status-fail)]">
+                {d.specificAirlineWithLimitRate}%
+              </strong>
+              <span className="ml-2 text-xs text-[var(--ink-muted)]">
+                {d.specificAirlineWithLimitCount}/{d.totalOkResponses}편 (확인 권고 {d.airlineCheckAdvisedCount}편)
+              </span>
+            </dd>
           </div>
-        </div>
-        <div className="boarding-card p-4">
-          <div className="text-xs font-semibold text-[var(--ink-muted)]">특정 항공사+치수/무게 연결</div>
-          <div className="mt-1 font-mono-num text-3xl font-extrabold text-[var(--status-fail)]">
-            {d.specificAirlineWithLimitRate}%
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3.5">
+            <dt className="text-sm font-bold text-[var(--ink-primary)]">
+              미국 규격 확정 SKU 포함 응답
+            </dt>
+            <dd className="font-mono-num text-right">
+              <strong className="text-xl font-black text-[var(--surface-steel)]">
+                {d.usOversizeResponseRate}%
+              </strong>
+              <span className="ml-2 text-xs text-[var(--ink-muted)]">
+                {d.usOversizeResponseCount}/{d.totalOkResponses}편
+              </span>
+            </dd>
           </div>
-          <div className="mt-1 font-mono-num text-xs text-[var(--ink-muted)]">
-            {d.specificAirlineWithLimitCount} / {d.totalOkResponses}편 (확인 권고 {d.airlineCheckAdvisedCount}편)
+          <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 py-3.5">
+            <dt className="text-sm font-bold text-[var(--ink-primary)]">
+              치수(3변) 표기 / 무게(kg) 표기 응답
+            </dt>
+            <dd className="font-mono-num text-right">
+              <strong className="text-xl font-black text-[var(--surface-steel)]">
+                {d.dimensionMentionCount}편 / {d.weightMentionCount}편
+              </strong>
+              <span className="ml-2 text-xs text-[var(--ink-muted)]">
+                전체 {d.totalOkResponses}편 중
+              </span>
+            </dd>
           </div>
-        </div>
-        <div className="boarding-card p-4">
-          <div className="text-xs font-semibold text-[var(--ink-muted)]">미국 규격 확정 SKU 포함</div>
-          <div className="mt-1 font-mono-num text-3xl font-extrabold">
-            {d.usOversizeResponseRate}%
-          </div>
-          <div className="mt-1 font-mono-num text-xs text-[var(--ink-muted)]">
-            {d.usOversizeResponseCount} / {d.totalOkResponses}편 응답
-          </div>
-        </div>
-        <div className="boarding-card p-4">
-          <div className="text-xs font-semibold text-[var(--ink-muted)]">치수 / 무게 표기 응답</div>
-          <div className="mt-1 font-mono-num text-2xl font-extrabold">
-            {d.dimensionMentionCount} / {d.weightMentionCount}
-          </div>
-          <div className="mt-1 text-xs text-[var(--ink-muted)]">
-            전체 {d.totalOkResponses}편 중 (3변 치수 / kg)
-          </div>
-        </div>
+        </dl>
       </section>
 
       {/* Airline-by-Airline Official Pass Rate Bars */}
-      <section className="boarding-card p-4 sm:p-5">
-        <h2 className="mb-1 text-lg font-extrabold">
-          9개 항공사 공식 규정 통과율 (확정 SKU 언급 {d.confirmedSkuMentions}건 기준)
-        </h2>
-        <p className="mb-4 text-xs text-[var(--ink-muted)]">
-          대한항공은 공식 기준(세 변 합 115cm 이내 <strong>또는</strong> 55×40×20cm)을, 피치항공은 합 115cm 기준을 적용했습니다.
-          노란 막대는 &lsquo;합산 통과(한 변 돌출·선반 주의)&rsquo; 건수입니다.
-        </p>
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-black">
+            9개 항공사 공식 규정 통과율 (확정 SKU {d.confirmedSkuMentions}건 기준)
+          </h2>
+          <p className="text-xs text-[var(--ink-muted)]">
+            대한항공은 공식 기준(세 변 합 115cm 이내 또는 55×40×20cm), 피치항공은 합 115cm 기준을 적용했습니다.
+          </p>
+        </div>
 
-        <div className="space-y-2.5">
+        <div className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
           {d.airlinePassStats.map((stat) => {
             const denom = stat.totalCatalogMentions || 1;
             const advPct = (stat.advisoryCount / denom) * 100;
             return (
-              <div
-                key={stat.airlineCode}
-                className="rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3"
-              >
+              <div key={stat.airlineCode} className="px-4 py-3">
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <Link href={`/airlines/${stat.airlineCode}`} className="font-bold hover:underline">
+                  <Link href={`/airlines/${stat.airlineCode}`} className="font-extrabold hover:underline">
                     {stat.airlineNameKo}
                   </Link>
                   <span className="font-mono-num font-bold">
@@ -147,18 +167,9 @@ export default async function AnalysisPage() {
                   </span>
                 </div>
                 <div className="flex h-3 w-full overflow-hidden rounded-full bg-zinc-200">
-                  <div
-                    className="h-full bg-[var(--status-pass)]"
-                    style={{ width: `${stat.passRate}%` }}
-                  />
-                  <div
-                    className="h-full bg-[var(--status-warn)]"
-                    style={{ width: `${advPct}%` }}
-                  />
-                  <div
-                    className="h-full bg-[var(--status-fail)]"
-                    style={{ width: `${stat.failRate}%` }}
-                  />
+                  <div className="h-full bg-[var(--status-pass)]" style={{ width: `${stat.passRate}%` }} />
+                  <div className="h-full bg-[var(--status-warn)]" style={{ width: `${advPct}%` }} />
+                  <div className="h-full bg-[var(--status-fail)]" style={{ width: `${stat.failRate}%` }} />
                 </div>
               </div>
             );
@@ -166,139 +177,154 @@ export default async function AnalysisPage() {
         </div>
       </section>
 
-      {/* AI Surface Blindspot Scorecard */}
+      {/* AI Surface Blindspot Scorecard Table (NO 3-box card grid!) */}
       {d.surfaceRuleBreakdown && d.surfaceRuleBreakdown.length > 0 && (
-        <section className="boarding-card p-4 sm:p-5">
-          <h2 className="mb-1 text-lg font-extrabold">AI별 외경·항공사 규정 안내 성적표 (8주 {d.totalOkResponses}편)</h2>
-          <p className="mb-3 text-xs text-[var(--ink-muted)]">
-            문단 맥락에서 특정 항공사명과 허용 치수·무게가 함께 안내된 응답만 계수했습니다(질문 되묻기 제외).
-          </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {d.surfaceRuleBreakdown.map((s) => (
-              <div
-                key={s.surface}
-                className="rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3 text-xs"
-              >
-                <div className="flex items-center justify-between font-extrabold">
-                  <span>{s.surface}</span>
-                  <span className="font-mono-num text-[var(--ink-muted)]">{s.totalResponses}편</span>
-                </div>
-                <div className="mt-2 space-y-1 font-mono-num text-[11px]">
-                  <div className="flex justify-between">
-                    <span className="text-[var(--ink-muted)]">바퀴·손잡이 포함</span>
-                    <strong>
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-black">
+              AI별 외경·항공사 규정 안내 성적표 (8주 {d.totalOkResponses}편)
+            </h2>
+            <p className="text-xs text-[var(--ink-muted)]">
+              문단 맥락에서 특정 항공사명과 허용 치수·무게가 함께 안내된 응답만 계수했습니다(질문 되묻기 제외).
+            </p>
+          </div>
+          <div className="overflow-x-auto border-y-2 border-[var(--surface-steel)] bg-[var(--surface-card)]">
+            <table className="w-full min-w-[460px] text-left text-xs">
+              <thead className="border-b border-[var(--surface-steel)] bg-[var(--surface-boarding)] font-bold">
+                <tr>
+                  <th className="px-4 py-2.5">AI 서비스</th>
+                  <th className="px-3 py-2.5 text-right">응답 수</th>
+                  <th className="px-3 py-2.5 text-right">바퀴·손잡이 포함</th>
+                  <th className="px-3 py-2.5 text-right">항공사 확인 권고</th>
+                  <th className="px-4 py-2.5 text-right">특정 항공사+수치</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-dashed divide-[var(--line-boarding)] font-mono-num">
+                {d.surfaceRuleBreakdown.map((s) => (
+                  <tr key={s.surface} className="hover:bg-[#faf8f2]">
+                    <td className="px-4 py-2.5 font-sans font-bold text-[var(--surface-steel)]">
+                      {s.surface}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">{s.totalResponses}편</td>
+                    <td className="px-3 py-2.5 text-right font-bold">
                       {s.wheelHandleMentionCount}/{s.totalResponses}
-                    </strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--ink-muted)]">항공사 확인 권고</span>
-                    <strong>
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
                       {s.airlineCheckAdvisedCount}/{s.totalResponses}
-                    </strong>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-[var(--ink-muted)]">특정 항공사+수치</span>
-                    <strong className={s.specificAirlineWithLimitCount === 0 ? 'text-[var(--status-fail)]' : 'text-[var(--status-pass)]'}>
+                    </td>
+                    <td
+                      className={`px-4 py-2.5 text-right font-bold ${
+                        s.specificAirlineWithLimitCount === 0
+                          ? 'text-[var(--status-fail)]'
+                          : 'text-[var(--status-pass)]'
+                      }`}
+                    >
                       {s.specificAirlineWithLimitCount}/{s.totalResponses}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       )}
 
-      {/* Top Confirmed 8-Week Mentions */}
-      <section className="boarding-card p-4 sm:p-5">
-        <h2 className="mb-1 text-lg font-extrabold">확정 SKU 8주 언급 빈도 (자체 카탈로그 기준)</h2>
-        <p className="mb-3 text-xs text-[var(--ink-muted)]">
-          GenRank 공식 카테고리 순위와 달리, 세부 SKU/인치가 명시되어 제조사 공식 사양과 1:1 연결된 모델의 8주 누적 언급 수입니다.
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      {/* Top Confirmed 8-Week Mentions Ledger */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-black">확정 SKU 8주 언급 빈도 (자체 카탈로그 기준)</h2>
+          <p className="text-xs text-[var(--ink-muted)]">
+            세부 SKU/인치가 명시되어 제조사 공식 사양과 1:1 연결된 모델의 8주 누적 언급 수입니다.
+          </p>
+        </div>
+        <ol className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
           {d.modelMentions
             .filter((m) => m.mentions8w > 0)
             .map((m) => (
-              <Link
-                key={m.modelKey}
-                href={`/m/${m.modelKey}`}
-                className="flex min-h-[44px] items-center justify-between rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-3 py-2 text-xs hover:border-[var(--surface-steel)]"
-              >
-                <span className="font-bold">
-                  <span className="mr-2 font-mono-num text-[var(--ink-muted)]">#{m.mentionRank}</span>
-                  {m.nameKo}
-                </span>
-                <span className="font-mono-num font-bold">{m.mentions8w}회</span>
-              </Link>
+              <li key={m.modelKey}>
+                <Link
+                  href={`/m/${m.modelKey}`}
+                  className="flex min-h-[44px] items-center justify-between px-4 py-2.5 text-xs hover:bg-[#faf8f2]"
+                >
+                  <span className="font-bold">
+                    <span className="mr-3 inline-block w-6 font-mono-num text-[var(--ink-muted)]">
+                      #{m.mentionRank}
+                    </span>
+                    {m.nameKo}
+                  </span>
+                  <span className="font-mono-num font-bold">{m.mentions8w}회 →</span>
+                </Link>
+              </li>
             ))}
-        </div>
+        </ol>
       </section>
 
       {/* Ambiguous / Unverified Examples */}
       {d.ambiguousExamples.length > 0 && (
-        <section className="boarding-card p-4 sm:p-5">
-          <h2 className="mb-1 text-lg font-extrabold">통계에서 분리한 품번 미특정·사양 미확정 사례</h2>
-          <p className="mb-3 text-xs text-[var(--ink-muted)]">
-            계열명만 적혀 21인치 미국판인지 국제선판인지 알 수 없거나 제조사 외경이 확인되지 않은 항목은 임의로 초과/통과 처리하지 않았습니다.
-          </p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <section className="space-y-3">
+          <div>
+            <h2 className="text-lg font-black">통계에서 분리한 품번 미특정·사양 미확정 사례</h2>
+            <p className="text-xs text-[var(--ink-muted)]">
+              계열명만 적혀 치수를 확정할 수 없거나 제조사 외경이 확인되지 않은 항목은 임의로 판정하지 않았습니다.
+            </p>
+          </div>
+          <ul className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-zinc-300 bg-[#faf8f2] text-xs">
             {d.ambiguousExamples.slice(0, 8).map((ex, idx) => (
-              <div
+              <li
                 key={`${ex.weekStart}-${ex.entityName}-${idx}`}
-                className="rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-3 text-xs"
+                className="flex flex-col gap-1 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-center justify-between gap-2 font-bold">
-                  <span>{ex.entityName}</span>
-                  <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-[10px]">
+                <span className="font-bold">
+                  {ex.entityName}{' '}
+                  <span className="ml-1 rounded bg-zinc-200 px-1.5 py-0.5 text-[10px] font-semibold">
                     {ex.status === 'ambiguous_sku' ? 'SKU 미특정' : '사양 미확정'}
                   </span>
-                </div>
-                <p className="mt-1 text-[11px] text-[var(--ink-muted)]">
+                </span>
+                <span className="text-[11px] text-[var(--ink-muted)]">
                   {formatSurfaceLabel(ex.surface)} ({ex.weekStart}) · {ex.reason}
-                </p>
-              </div>
+                </span>
+              </li>
             ))}
-          </div>
+          </ul>
         </section>
       )}
 
-      {/* Verbatim Omission Evidence Cards */}
-      <section className="boarding-card p-4 sm:p-5">
-        <h2 className="mb-1 text-lg font-extrabold">실제 AI 응답 발췌 근거</h2>
-        <p className="mb-4 text-xs text-[var(--ink-muted)]">
-          GenRank API v2 원문에서 마크다운 표 구분자를 제거해 발췌한 실제 응답 문장입니다.
-        </p>
+      {/* Verbatim Omission Evidence Ledger */}
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-lg font-black">실제 AI 응답 발췌 근거</h2>
+          <p className="text-xs text-[var(--ink-muted)]">
+            GenRank API v2 원문에서 마크다운 표 구분자를 제거해 발췌한 실제 응답 문장입니다.
+          </p>
+        </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
           {d.omissionExamples.map((ex, idx) => (
             <article
               key={`${ex.weekStart}-${ex.surface}-${ex.modelKey}-${idx}`}
-              className="rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3.5"
+              className="space-y-1.5 px-4 py-3.5 text-xs"
             >
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-bold">
-                  {formatSurfaceLabel(ex.surface)} · <span className="font-mono-num text-[var(--ink-muted)]">{ex.weekStart}</span>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-extrabold">
+                  {formatSurfaceLabel(ex.surface)} ·{' '}
+                  <span className="font-mono-num text-[var(--ink-muted)]">{ex.weekStart}</span>
                 </span>
-                <div className="flex flex-wrap gap-1 text-[10px] font-bold">
-                  {ex.isUsOversize && (
-                    <span className="rounded bg-red-100 px-1.5 py-0.5 text-red-900">미국 규격</span>
-                  )}
-                  {!ex.hasWheelHandleNote && (
-                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-amber-900">외경 누락</span>
-                  )}
+                <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                  {ex.isUsOversize && <span className="text-[var(--status-fail)]">[미국 규격]</span>}
+                  {!ex.hasWheelHandleNote && <span className="text-[var(--status-warn)]">[외경 누락]</span>}
                   {!ex.hasSpecificAirlineLimit && (
-                    <span className="rounded bg-zinc-200 px-1.5 py-0.5 text-zinc-800">
-                      {ex.hasAirlineCheckAdvice ? '구체 수치 없음' : '규정 미언급'}
+                    <span className="text-zinc-600">
+                      [{ex.hasAirlineCheckAdvice ? '구체 수치 없음' : '규정 미언급'}]
                     </span>
                   )}
                 </div>
               </div>
-              <p className="text-xs leading-relaxed text-[var(--ink-primary)]">&ldquo;{ex.excerpt}&rdquo;</p>
-              <div className="mt-2 flex items-center justify-between text-[11px]">
-                <Link href={`/m/${ex.modelKey}`} className="font-bold underline underline-offset-2">
-                  {ex.modelNameKo} 성적표 →
-                </Link>
-              </div>
+              <p className="border-l-2 border-[var(--accent-aviation)] pl-3 leading-relaxed text-[var(--ink-primary)]">
+                &ldquo;{ex.excerpt}&rdquo;
+              </p>
+              <Link href={`/m/${ex.modelKey}`} className="inline-block font-bold underline underline-offset-2">
+                {ex.modelNameKo} 성적표 →
+              </Link>
             </article>
           ))}
         </div>

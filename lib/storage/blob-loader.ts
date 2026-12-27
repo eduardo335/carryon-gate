@@ -111,3 +111,37 @@ export const loadEditionBundle = cache(async (requestedRevision?: string): Promi
 
   return readLocalEditionBundle(cleanRev);
 });
+
+export type EditionLoadResult =
+  | { status: 'ok'; bundle: EditionBundle }
+  | { status: 'empty'; bundle: null; reason: string }
+  | { status: 'error'; bundle: null; reason: string };
+
+export const loadEditionResult = cache(
+  async (requestedRevision?: string): Promise<EditionLoadResult> => {
+    try {
+      const bundle = await loadEditionBundle(requestedRevision);
+      if (!bundle) {
+        return {
+          status: 'empty',
+          bundle: null,
+          reason: '저장된 GenRank.com 측정 번들이 아직 없습니다.',
+        };
+      }
+      if (!Array.isArray(bundle.questions) || bundle.questions.length === 0) {
+        return {
+          status: 'empty',
+          bundle: null,
+          reason: '선택한 측정 에디션에 표시할 질문 응답이 비어 있습니다.',
+        };
+      }
+      return { status: 'ok', bundle };
+    } catch {
+      return {
+        status: 'error',
+        bundle: null,
+        reason: 'GenRank.com 보관 데이터 요청에 실패하거나 응답 시간이 초과되었습니다.',
+      };
+    }
+  },
+);

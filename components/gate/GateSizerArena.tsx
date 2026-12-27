@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { AIRLINES, getAirlineByCode, QUICK_AIRLINE_CODES } from '@/lib/catalog/airlines';
 import { getLuggageByKey, LUGGAGE_CATALOG } from '@/lib/catalog/luggage-catalog';
@@ -14,13 +14,22 @@ import type { AiGateLineupItem, AirlineCode, ClientArenaPayload, LuggageSpec } f
 import { buildReturnReminderIcs } from '@/lib/utils/calendar-ics';
 import { serializeCheckParams, type CheckState } from '@/lib/utils/check-state';
 import { formatSurfaceLabel } from '@/lib/utils/surfaces';
-import { genrankEntityUrl, genrankQuestionUrl, PRIMARY_QUESTION_SLUG } from '@/lib/utils/urls';
+import { genrankQuestionUrl, PRIMARY_QUESTION_SLUG } from '@/lib/utils/urls';
+import { DataStateNotice } from '@/components/ui/DataStateNotice';
 import { AiGateQueue } from './AiGateQueue';
+import { GateClaimTag, type ActiveAiEvidence } from './GateClaimTag';
 import { GateSizerSvg } from './GateSizerSvg';
 import { LuggageScaleMeter } from './LuggageScaleMeter';
 import { RankInversionBoard } from './RankInversionBoard';
 
 const BOARDING_PASS_STORAGE_KEY = 'carryon_gate_boarding_pass_v2';
+
+const ROUTE_PRESETS: Record<string, string> = {
+  peach: '서울→오사카 · 피치',
+  'jeju-air': '김포→제주 · 제주항공',
+  airasia: '인천→방콕 · 에어아시아',
+  'korean-air': '미주/유럽 · 대한항공',
+};
 
 interface SavedBoardingPass extends CheckState {
   savedAt: string;
@@ -28,6 +37,8 @@ interface SavedBoardingPass extends CheckState {
 
 interface GateSizerArenaProps {
   payload: ClientArenaPayload | null;
+  loadStatus: 'ok' | 'empty' | 'error';
+  loadReason?: string;
   initialState: CheckState;
   hasSharedParams: boolean;
 }
@@ -41,6 +52,8 @@ function parseNumOrFallback(raw: string, fallback: number): number {
 
 export function GateSizerArena({
   payload,
+  loadStatus,
+  loadReason,
   initialState,
   hasSharedParams,
 }: GateSizerArenaProps) {
@@ -66,8 +79,18 @@ export function GateSizerArena({
   const [savedPass, setSavedPass] = useState<SavedBoardingPass | null>(null);
   const [viewingShared, setViewingShared] = useState<boolean>(hasSharedParams);
 
-  const [apiCheckState, setApiCheckState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [apiCheckState, setApiCheckState] = useState<'idle' | 'loading' | 'slow' | 'ok' | 'error'>('idle');
   const [apiCheckMessage, setApiCheckMessage] = useState<string | null>(null);
+
+  const [conveyorRunning, setConveyorRunning] = useState<boolean>(false);
+  const [conveyorIdx, setConveyorIdx] = useState<number>(-1);
+  const conveyorTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (conveyorTimerRef.current) clearTimeout(conveyorTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -93,6 +116,14 @@ export function GateSizerArena({
       // ignore storage failure
     }
   }, [hasSharedParams]);
+
+  const stopConveyor = () => {
+    if (conveyorTimerRef.current) {
+      clearTimeout(conveyorTimerRef.current);
+      conveyorTimerRef.current = null;
+    }
+    setConveyorRunning(false);
+  };
 
   const airline = useMemo(
     () => getAirlineByCode(airlineCode) ?? AIRLINES[0],
@@ -202,13 +233,16 @@ export function GateSizerArena({
     });
   }, [payload, airline, personalKg]);
 
-  // Unique latest-week GenRank batch pills for the first-screen simultaneous trial
+  // Unique latest-week GenRank batch queue
   const batchTrialSummary = useMemo(() => {
-    const seen = new Set<string>();
     const models: Array<{
       spec: LuggageSpec;
       surfaces: string[];
       verdict: 'PASS' | 'PASS_WITH_ADVISORY' | 'FAIL_OVERSIZE';
+      excerpt: string;
+      hasWheelHandleNote: boolean;
+      hasAirlineCheckAdvice: boolean;
+      hasSpecificAirlineLimit: boolean;
     }> = [];
     let unresolvedCount = 0;
 
@@ -216,12 +250,18 @@ export function GateSizerArena({
       unresolvedCount += item.unresolvedEntities.length;
       for (const m of item.matchedModels) {
         const existing = models.find((x) => x.spec.key === m.spec.key);
-        const surfLabel = formatSurfaceLabel(item.surface);
         if (existing) {
-          if (!existing.surfaces.includes(surfLabel)) existing.surfaces.push(surfLabel);
-        } else if (!seen.has(m.spec.key)) {
-          seen.add(m.spec.key);
-          models.push({ spec: m.spec, surfaces: [surfLabel], verdict: m.test.sizeVerdict });
+          if (!existing.surfaces.includes(item.surface)) existing.surfaces.push(item.surface);
+        } else {
+          models.push({
+            spec: m.spec,
+            surfaces: [item.surface],
+            verdict: m.test.sizeVerdict,
+            excerpt: m.excerpt || item.rawExcerpt,
+            hasWheelHandleNote: item.hasWheelHandleNote,
+            hasAirlineCheckAdvice: item.hasAirlineCheckAdvice,
+            hasSpecificAirlineLimit: item.hasSpecificAirlineLimit,
+          });
         }
       }
     }
@@ -231,6 +271,20 @@ export function GateSizerArena({
     const failCount = models.filter((m) => m.verdict === 'FAIL_OVERSIZE').length;
     return { models, passCount, advCount, failCount, unresolvedCount };
   }, [aiLineup]);
+
+  const activeAiEvidence: ActiveAiEvidence | null = useMemo(() => {
+    if (!payload || customMode) return null;
+    const entry = batchTrialSummary.models.find((m) => m.spec.key === selectedSpec.key);
+    if (!entry) return null;
+    return {
+      surfaces: entry.surfaces,
+      excerpt: entry.excerpt,
+      hasWheelHandleNote: entry.hasWheelHandleNote,
+      hasAirlineCheckAdvice: entry.hasAirlineCheckAdvice,
+      hasSpecificAirlineLimit: entry.hasSpecificAirlineLimit,
+      measurementWeek: payload.measurementWeek,
+    };
+  }, [payload, customMode, batchTrialSummary.models, selectedSpec.key]);
 
   const triggerDropFeedback = (nextResult = gateResult) => {
     setDropSeq((s) => s + 1);
@@ -247,6 +301,7 @@ export function GateSizerArena({
   };
 
   const handleSelectModel = (key: string, nextExpanded = false, scrollTop = false) => {
+    stopConveyor();
     const spec = getLuggageByKey(key);
     if (!spec) return;
     setCustomMode(false);
@@ -272,6 +327,7 @@ export function GateSizerArena({
   };
 
   const handleSelectAirline = (code: AirlineCode) => {
+    stopConveyor();
     const nextAirline = getAirlineByCode(code);
     if (!nextAirline) return;
     setAirlineCode(code);
@@ -283,17 +339,61 @@ export function GateSizerArena({
     triggerDropFeedback(nextRes);
   };
 
-  const handleBatchTrial = () => {
-    const firstFail = batchTrialSummary.models.find((m) => m.verdict === 'FAIL_OVERSIZE');
-    const target = firstFail ?? batchTrialSummary.models[0];
-    if (target) {
-      handleSelectModel(target.spec.key, false, true);
-    } else {
-      triggerDropFeedback();
+  const handleRunConveyor = () => {
+    if (conveyorRunning) {
+      stopConveyor();
+      return;
     }
+    const queue = batchTrialSummary.models;
+    if (queue.length === 0) {
+      triggerDropFeedback();
+      return;
+    }
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    if (prefersReduced) {
+      const target = queue.find((m) => m.verdict === 'FAIL_OVERSIZE') ?? queue[0];
+      handleSelectModel(target.spec.key, false, false);
+      return;
+    }
+
+    setConveyorRunning(true);
+    setCustomMode(false);
+    setCustomError(null);
+    setExpanded(false);
+
+    const step = (idx: number) => {
+      if (idx >= queue.length) {
+        setConveyorRunning(false);
+        return;
+      }
+      const entry = queue[idx];
+      setConveyorIdx(idx);
+      setModelKey(entry.spec.key);
+      const nextRes = evaluateGateTest(
+        {
+          hCm: entry.spec.hCm,
+          wCm: entry.spec.wCm,
+          dCm: entry.spec.dCm,
+          expandedDCm: entry.spec.expandedDCm,
+          weightKg: entry.spec.weightKg,
+          label: entry.spec.nameKo,
+        },
+        airline,
+        { expanded: false, personalItemKg: personalKg, packedKg },
+      );
+      triggerDropFeedback(nextRes);
+      conveyorTimerRef.current = setTimeout(() => step(idx + 1), 1100);
+    };
+
+    step(0);
   };
 
   const handleToggleExpand = () => {
+    stopConveyor();
     if (!selectedSpec.expandedDCm) return;
     const next = !expanded;
     setExpanded(next);
@@ -307,6 +407,7 @@ export function GateSizerArena({
 
   const handleApplyCustom = (e: React.FormEvent) => {
     e.preventDefault();
+    stopConveyor();
     const h = Number(customH);
     const w = Number(customW);
     const d = Number(customD);
@@ -346,6 +447,7 @@ export function GateSizerArena({
   };
 
   const handleRestoreSavedPass = () => {
+    stopConveyor();
     if (!savedPass) return;
     setAirlineCode(savedPass.airline);
     setCustomMode(savedPass.mode === 'custom');
@@ -362,18 +464,23 @@ export function GateSizerArena({
     window.history.replaceState(null, '', '/');
   };
 
+  const shareQueryString = useMemo(() => serializeCheckParams(currentCheckState).toString(), [currentCheckState]);
+  const tagPngUrl = useMemo(
+    () => `/api/og?type=check&${shareQueryString}&download=1`,
+    [shareQueryString],
+  );
+
   const handleShare = async () => {
-    const qs = serializeCheckParams(currentCheckState);
-    const shareUrl = `${window.location.origin}/?${qs.toString()}`;
+    const shareUrl = `${window.location.origin}/?${shareQueryString}`;
     const label = customMode ? '내 캐리어' : selectedSpec.nameKo;
     const summaryText = `[기내용이라며] ${label} → ${airline.nameKo} ${
       gateResult.weightVerdict === 'OVERWEIGHT'
         ? '무게 초과'
         : gateResult.sizeVerdict === 'PASS'
-          ? '공시 규격 통과'
+          ? '기내 반입 통과'
           : gateResult.sizeVerdict === 'PASS_WITH_ADVISORY'
             ? '합산 통과(주의)'
-            : '공시 규격 초과'
+            : '규격 초과'
     } (총 ${gateResult.totalWeightKg}kg / ${airline.maxWeightKg}kg)`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
@@ -387,15 +494,14 @@ export function GateSizerArena({
     }
     try {
       await navigator.clipboard.writeText(shareUrl);
-      setShareNotice('현재 치수·무게가 포함된 시험 결과 링크를 복사했습니다.');
+      setShareNotice('현재 치수·무게·판정 태그 링크를 복사했습니다.');
     } catch {
       setShareNotice(shareUrl);
     }
   };
 
   const handleDownloadCalendarReminder = () => {
-    const qs = serializeCheckParams(currentCheckState);
-    const shareUrl = `${window.location.origin}/?${qs.toString()}`;
+    const shareUrl = `${window.location.origin}/?${shareQueryString}`;
     const ics = buildReturnReminderIcs({
       airlineNameKo: airline.nameKo,
       modelLabel: activeInput.label,
@@ -411,20 +517,24 @@ export function GateSizerArena({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    setSavedPassNotice('캘린더 알림(.ics)을 내려받았습니다. 귀국 전날 면세품 무게를 더해 다시 열어 보세요.');
+    setSavedPassNotice('캘린더 알림(.ics)을 내려받았습니다. 귀국 전날 면세품 무게를 더해 열어 보세요.');
   };
 
   const handleRunServerCheck = async () => {
     setApiCheckState('loading');
     setApiCheckMessage('서버에서 동일 계산식으로 다시 계산 중...');
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7000);
+    const slowTimer = setTimeout(() => {
+      setApiCheckState('slow');
+      setApiCheckMessage('응답이 평소보다 느립니다 (1.2초 초과). 서버 재검산 결과를 기다리는 중입니다...');
+    }, 1200);
+    const abortTimer = setTimeout(() => controller.abort(), 7000);
     try {
-      const qs = serializeCheckParams(currentCheckState);
-      const res = await fetch(`/api/check?${qs.toString()}`, { signal: controller.signal });
+      const res = await fetch(`/api/check?${shareQueryString}`, { signal: controller.signal });
+      clearTimeout(slowTimer);
       if (!res.ok) {
         setApiCheckState('error');
-        setApiCheckMessage(`재검산 오류 (HTTP ${res.status}). 잠시 후 다시 시도하세요.`);
+        setApiCheckMessage(`재검산 API 오류 (HTTP ${res.status}). 입력값을 확인하고 잠시 후 다시 시도하세요.`);
         return;
       }
       const data = await res.json();
@@ -448,10 +558,12 @@ export function GateSizerArena({
         );
       }
     } catch {
+      clearTimeout(slowTimer);
       setApiCheckState('error');
-      setApiCheckMessage('네트워크 지연 또는 연결 오류로 재검산에 실패했습니다.');
+      setApiCheckMessage('네트워크 지연 또는 연결 오류로 재검산 요청이 중단되었습니다.');
     } finally {
-      clearTimeout(timer);
+      clearTimeout(slowTimer);
+      clearTimeout(abortTimer);
     }
   };
 
@@ -465,11 +577,11 @@ export function GateSizerArena({
     : AIRLINES.filter((a) => QUICK_AIRLINE_CODES.includes(a.code));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {viewingShared && savedPass && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-400 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
           <span>
-            공유된 시험 링크를 보고 있습니다. 기기에 저장된 내 탑승권 카드({savedPass.savedAt})는 유지됩니다.
+            공유된 수하물 태그를 보고 있습니다. 기기에 저장된 내 탑승권 카드({savedPass.savedAt})는 유지됩니다.
           </span>
           <button
             type="button"
@@ -481,33 +593,28 @@ export function GateSizerArena({
         </div>
       )}
 
-      {/* Compact Above-the-Fold Hero (keeps CTA inside 375px first screen!) */}
+      {/* Ultra-Clean Above-the-Fold Route Selector */}
       <section className="space-y-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-full border border-[var(--surface-steel)] bg-[var(--accent-aviation)] px-2.5 py-0.5 font-mono-num text-[11px] font-bold text-[var(--surface-steel)]">
-            {payload ? `GenRank ${payload.measurementWeek}주 실측` : '공식 규정 검증'}
-          </span>
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-4xl">
+            내가 탈 비행기, AI가 권한 캐리어 몇 개나 들어갈까?
+          </h1>
           {payload && (
-            <span className="rounded-full border border-zinc-300 bg-white px-2.5 py-0.5 font-mono-num text-[11px] font-bold text-[var(--ink-primary)]">
-              외경 기준 누락 {payload.discovery.wheelHandleOmissionCount}/{payload.discovery.totalOkResponses} (
-              {payload.discovery.wheelHandleOmissionRate}%)
+            <span className="font-mono-num text-[11px] font-bold text-[var(--ink-muted)]">
+              {payload.measurementWeek}주 실측 기준
             </span>
           )}
         </div>
 
-        <h1 className="text-2xl font-black leading-tight tracking-tight sm:text-4xl">
-          AI가 추천한 기내용 캐리어,
-          <br className="hidden sm:inline" /> 내가 탈 비행기에는 몇 개나 들어갈까?
-        </h1>
-
         <p className="max-w-3xl text-xs leading-relaxed text-[var(--ink-muted)] sm:text-sm">
-          출국 사흘 전 결제 직전 — 이번 주 6개 AI 답변에서 확인된 캐리어를 내 항공사 규격틀과 저울에 바로 넣어 봅니다.
+          출국 사흘 전 결제 직전 — 노선만 고르면 이번 주 AI 6곳의 추천 캐리어가 탑승구 철제틀과 저울을 통과하는지 바로 판정하고 수하물 태그를 발급합니다.
         </p>
 
-        {/* Airline Quick Tabs + Immediate Primary Action above the fold */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1" role="tablist" aria-label="항공사 선택">
+        {/* 1-Tap Route Presets */}
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5" role="tablist" aria-label="탑승 노선 및 항공사 선택">
           {visibleAirlines.map((item) => {
             const active = item.code === airline.code;
+            const presetLabel = ROUTE_PRESETS[item.code] ?? item.nameKo.replace('(구 티웨이)', '');
             return (
               <button
                 key={item.code}
@@ -521,7 +628,7 @@ export function GateSizerArena({
                     : 'border-[var(--line-boarding)] bg-white text-[var(--ink-primary)] hover:border-[var(--surface-steel)]'
                 }`}
               >
-                {item.nameKo.replace('(구 티웨이)', '')}{' '}
+                {presetLabel}{' '}
                 <span className="font-mono-num font-medium opacity-80">{item.maxWeightKg}kg</span>
               </button>
             );
@@ -531,86 +638,18 @@ export function GateSizerArena({
             onClick={() => setShowAllAirlines((v) => !v)}
             className="touch-target rounded-lg border border-dashed border-[var(--surface-steel)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ink-muted)]"
           >
-            {showAllAirlines ? '접기' : '+ 5개 항공사'}
+            {showAllAirlines ? '노선 접기' : '+ 5개 항공사'}
           </button>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleBatchTrial}
-            className="touch-target rounded-lg border-2 border-[var(--surface-steel)] bg-[var(--accent-aviation)] px-4 py-2 text-xs font-extrabold text-[var(--surface-steel)] shadow-[0_2px_0_#181b20] hover:brightness-95 sm:text-sm"
-          >
-            이번 주 AI 추천 일괄 철제틀 시험 →
-          </button>
-          <button
-            type="button"
-            onClick={() => setMuted((m) => !m)}
-            className="touch-target rounded-lg border border-[var(--line-boarding)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink-primary)]"
-            aria-pressed={muted}
-          >
-            {muted ? '효과음 꺼짐' : '효과음 켜짐'}
-          </button>
-        </div>
-
-        {/* Live GenRank Batch Trial Summary Bar */}
-        {payload && batchTrialSummary.models.length > 0 && (
-          <div className="rounded-xl border border-[var(--surface-steel)] bg-white p-3">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span className="font-bold text-[var(--surface-steel)]">
-                {payload.measurementWeek}주 AI 추천 ({airline.nameKo} 기준):
-              </span>
-              <div className="flex flex-wrap gap-1.5 font-mono-num text-[11px] font-bold">
-                <span className="rounded bg-[var(--status-pass-bg)] px-2 py-0.5 text-[var(--status-pass)]">
-                  통과 {batchTrialSummary.passCount}
-                </span>
-                {batchTrialSummary.advCount > 0 && (
-                  <span className="rounded bg-[var(--status-warn-bg)] px-2 py-0.5 text-[var(--status-warn)]">
-                    합산주의 {batchTrialSummary.advCount}
-                  </span>
-                )}
-                <span className="rounded bg-[var(--status-fail-bg)] px-2 py-0.5 text-[var(--status-fail)]">
-                  초과 {batchTrialSummary.failCount}
-                </span>
-                <span className="rounded bg-zinc-100 px-2 py-0.5 text-zinc-700">
-                  확인필요 {batchTrialSummary.unresolvedCount}
-                </span>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
-              {batchTrialSummary.models.map(({ spec, verdict, surfaces }) => {
-                const active = !customMode && modelKey === spec.key;
-                const dotColor =
-                  verdict === 'FAIL_OVERSIZE'
-                    ? 'bg-[var(--status-fail)]'
-                    : verdict === 'PASS_WITH_ADVISORY'
-                      ? 'bg-[var(--status-warn)]'
-                      : 'bg-[var(--status-pass)]';
-                return (
-                  <button
-                    key={spec.key}
-                    type="button"
-                    onClick={() => handleSelectModel(spec.key, false, true)}
-                    className={`touch-target inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold ${
-                      active
-                        ? 'border-[var(--surface-steel)] bg-[var(--surface-steel)] text-white'
-                        : 'border-[var(--line-boarding)] bg-[var(--surface-boarding)] text-[var(--ink-primary)] hover:border-[var(--surface-steel)]'
-                    }`}
-                  >
-                    <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden="true" />
-                    <span>{spec.nameKo}</span>
-                    <span className="text-[10px] opacity-70">({surfaces[0]})</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
       </section>
 
-      {/* Main Interactive Sizer Arena */}
-      <section id="sizer-arena" className="boarding-card p-4 sm:p-5" aria-labelledby="sizer-heading">
-        <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
+      {/* Main Stage: Metal Sizer Cage + Live Airport Baggage Claim Tag */}
+      <section
+        id="sizer-arena"
+        className="grid grid-cols-1 gap-5 lg:grid-cols-[1.12fr_0.88fr] lg:items-start"
+        aria-label="탑승구 철제틀과 수하물 판정 태그"
+      >
+        <div className="space-y-3">
           <GateSizerSvg
             airline={airline}
             result={gateResult}
@@ -619,122 +658,109 @@ export function GateSizerArena({
             onRequestDrop={() => triggerDropFeedback()}
           />
 
-          <div className="space-y-4">
-            <div className="rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] p-3.5">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="font-mono-num text-[11px] font-bold text-[var(--ink-muted)]">
-                    현재 시험 캐리어
-                  </span>
-                  <h2 id="sizer-heading" className="text-lg font-extrabold leading-snug">
-                    {activeInput.label}
-                  </h2>
-                </div>
-                {!customMode && (
-                  <Link
-                    href={`/m/${selectedSpec.key}`}
-                    className="inline-flex min-h-[36px] shrink-0 items-center rounded-md border border-[var(--surface-steel)] bg-white px-2.5 py-1 text-[11px] font-bold hover:bg-[var(--accent-aviation)]"
-                  >
-                    9개 항공사표
-                  </Link>
-                )}
-              </div>
-
-              <div className="mt-2 grid grid-cols-2 gap-2 font-mono-num text-xs">
-                <div className="rounded-lg border border-[var(--line-boarding)] bg-white px-2.5 py-2">
-                  <div className="text-[10px] text-[var(--ink-muted)]">외경 (높이×가로×두께)</div>
-                  <div className="font-bold">
-                    {gateResult.effectiveH}×{gateResult.effectiveW}×{gateResult.effectiveD}cm
-                  </div>
-                </div>
-                <div className="rounded-lg border border-[var(--line-boarding)] bg-white px-2.5 py-2">
-                  <div className="text-[10px] text-[var(--ink-muted)]">빈 캐리어 무게</div>
-                  <div className="font-bold">{gateResult.emptyWeightKg.toFixed(2)}kg</div>
-                </div>
-              </div>
-
-              {!customMode && (
-                <p className="mt-2 text-xs leading-relaxed text-[var(--ink-muted)]">
-                  {selectedSpec.specNote}{' '}
-                  <a
-                    href={selectedSpec.officialSpecUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[28px] items-center font-semibold text-[var(--surface-steel)] underline underline-offset-2"
-                  >
-                    제조사 사양 ↗
-                  </a>{' '}
-                  <a
-                    href={genrankEntityUrl(selectedSpec.genrankPrimarySlug)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[28px] items-center font-semibold text-[var(--surface-steel)] underline underline-offset-2"
-                  >
-                    GenRank ↗
-                  </a>
-                </p>
-              )}
-
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={() => triggerDropFeedback()}
-                  className="touch-target flex-1 rounded-lg border-2 border-[var(--surface-steel)] bg-[var(--accent-aviation)] px-3 py-2 text-xs font-extrabold text-[var(--surface-steel)] shadow-[0_2px_0_#181b20] hover:brightness-95"
-                >
-                  철제틀에 다시 넣어 보기
-                </button>
-
-                {!customMode && selectedSpec.expandedDCm && (
-                  <button
-                    type="button"
-                    onClick={handleToggleExpand}
-                    className={`touch-target rounded-lg border-2 px-3 py-2 text-xs font-bold ${
-                      expanded
-                        ? 'border-[var(--status-fail)] bg-[var(--status-fail)] text-white'
-                        : 'border-[var(--surface-steel)] bg-white text-[var(--surface-steel)]'
-                    }`}
-                  >
-                    {expanded
-                      ? `확장 닫기 (${selectedSpec.dCm}cm)`
-                      : `확장 지퍼 열기 (${selectedSpec.expandedIsApprox ? '약 ' : ''}${selectedSpec.expandedDCm}cm)`}
-                  </button>
-                )}
-              </div>
-
-              {gateResult.sizeVerdict === 'FAIL_OVERSIZE' && (
-                <button
-                  type="button"
-                  onClick={() => handleSelectModel(bestAlt.key, false)}
-                  className="touch-target mt-2 w-full rounded-lg border border-[var(--status-pass)] bg-[var(--status-pass-bg)] px-3 py-2 text-xs font-bold text-[var(--status-pass)] hover:bg-emerald-100"
-                >
-                  통과 대안으로 바꿔 넣기: {bestAlt.nameKo} ({bestAlt.weightKg}kg) →
-                </button>
-              )}
+          {/* Live Conveyor Controls */}
+          <div className="space-y-2 rounded-xl border border-[var(--surface-steel)] bg-white p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={handleRunConveyor}
+                className={`touch-target flex-1 rounded-lg border-2 border-[var(--surface-steel)] px-3.5 py-2 text-xs font-extrabold shadow-[0_2px_0_#181b20] transition sm:text-sm ${
+                  conveyorRunning
+                    ? 'bg-[var(--status-fail)] text-white'
+                    : 'bg-[var(--accent-aviation)] text-[var(--surface-steel)] hover:brightness-95'
+                }`}
+              >
+                {conveyorRunning
+                  ? `철제틀 순차 투입 중 (${conveyorIdx + 1}/${batchTrialSummary.models.length}) · 정지`
+                  : `이번 주 AI 추천 차례로 철제틀 투입 ▶`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setMuted((m) => !m)}
+                className="touch-target rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)]"
+                aria-pressed={muted}
+              >
+                {muted ? '음소거' : '효과음'}
+              </button>
             </div>
 
-            <label className="block text-[11px] font-semibold text-[var(--ink-muted)]">
-              제조사 공식 사양 확인 {LUGGAGE_CATALOG.length}개 SKU 선택
-              <select
-                value={customMode ? '' : modelKey}
-                onChange={(e) => {
-                  if (e.target.value) handleSelectModel(e.target.value, false);
-                }}
-                className="touch-target mt-1 w-full rounded-lg border border-[var(--surface-steel)] bg-white px-3 text-xs font-medium text-[var(--ink-primary)]"
-              >
-                {LUGGAGE_CATALOG.map((item) => (
-                  <option key={item.key} value={item.key}>
-                    {item.nameKo} — {item.hCm}×{item.wCm}×{item.dCm}cm / {item.weightKg}kg
-                  </option>
-                ))}
-              </select>
-            </label>
+            {payload && batchTrialSummary.models.length > 0 && (
+              <>
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-[var(--line-boarding)] pt-2 font-mono-num text-[11px] font-bold">
+                  <span className="text-[var(--ink-muted)]">
+                    {airline.nameKo.replace('(구 티웨이)', '')} 결과:
+                  </span>
+                  <span className="text-[var(--status-pass)]">통과 {batchTrialSummary.passCount}</span>
+                  {batchTrialSummary.advCount > 0 && (
+                    <span className="text-[var(--status-warn)]">· 합산주의 {batchTrialSummary.advCount}</span>
+                  )}
+                  <span className="text-[var(--status-fail)]">· 초과 {batchTrialSummary.failCount}</span>
+                  <span className="text-zinc-600">· 확인필요 {batchTrialSummary.unresolvedCount}</span>
+                </div>
 
-            {/* Custom Measurement */}
-            <details className="rounded-xl border border-[var(--line-boarding)] bg-white p-3" open={customMode}>
-              <summary className="min-h-[32px] cursor-pointer text-xs font-bold text-[var(--surface-steel)]">
-                내 캐리어 치수·무게 직접 재서 시험하기
-              </summary>
-              <form onSubmit={handleApplyCustom} className="mt-3 space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {batchTrialSummary.models.map(({ spec, verdict, surfaces }, idx) => {
+                    const active = !customMode && modelKey === spec.key;
+                    const dotColor =
+                      verdict === 'FAIL_OVERSIZE'
+                        ? 'bg-[var(--status-fail)]'
+                        : verdict === 'PASS_WITH_ADVISORY'
+                          ? 'bg-[var(--status-warn)]'
+                          : 'bg-[var(--status-pass)]';
+                    return (
+                      <button
+                        key={spec.key}
+                        type="button"
+                        onClick={() => handleSelectModel(spec.key, false, false)}
+                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                          active
+                            ? 'border-[var(--surface-steel)] bg-[var(--surface-steel)] text-white'
+                            : conveyorRunning && idx === conveyorIdx
+                              ? 'border-[var(--accent-aviation)] bg-amber-50 text-[var(--surface-steel)]'
+                              : 'border-[var(--line-boarding)] bg-[var(--surface-boarding)] text-[var(--ink-primary)] hover:border-[var(--surface-steel)]'
+                        }`}
+                      >
+                        <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden="true" />
+                        <span>{spec.nameKo}</span>
+                        <span className="text-[10px] opacity-70">{formatSurfaceLabel(surfaces[0])}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Tucked Secondary Controls Drawer (reduces first-fold clutter!) */}
+          <details
+            className="rounded-xl border border-[var(--line-boarding)] bg-white px-4 py-2.5"
+            open={customMode || apiCheckState === 'error' || apiCheckState === 'slow'}
+          >
+            <summary className="min-h-[36px] cursor-pointer py-1 text-xs font-bold text-[var(--surface-steel)]">
+              다른 캐리어 선택({LUGGAGE_CATALOG.length}종) · 내 가방 직접 재기 · 서버 재검산
+            </summary>
+            <div className="mt-3 space-y-4 border-t border-dashed border-[var(--line-boarding)] pt-3">
+              <label className="block text-[11px] font-semibold text-[var(--ink-muted)]">
+                제조사 공식 사양 확인 {LUGGAGE_CATALOG.length}개 SKU 선택
+                <select
+                  value={customMode ? '' : modelKey}
+                  onChange={(e) => {
+                    if (e.target.value) handleSelectModel(e.target.value, false);
+                  }}
+                  className="touch-target mt-1 w-full rounded-lg border border-[var(--surface-steel)] bg-white px-3 text-xs font-medium text-[var(--ink-primary)]"
+                >
+                  {LUGGAGE_CATALOG.map((item) => (
+                    <option key={item.key} value={item.key}>
+                      {item.nameKo} — {item.hCm}×{item.wCm}×{item.dCm}cm / {item.weightKg}kg
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <form onSubmit={handleApplyCustom} className="space-y-2">
+                <p className="text-[11px] font-bold text-[var(--surface-steel)]">
+                  내 캐리어 바퀴·손잡이 포함 외경 직접 입력
+                </p>
                 <div className="grid grid-cols-4 gap-2 text-xs">
                   <label className="space-y-1">
                     <span className="text-[10px] font-semibold text-[var(--ink-muted)]">높이(cm)</span>
@@ -785,53 +811,66 @@ export function GateSizerArena({
                   내 캐리어 규격틀에 넣어 보기
                 </button>
               </form>
-            </details>
 
-            {/* Share + Server Verify */}
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleShare}
-                className="touch-target rounded-lg border border-[var(--surface-steel)] bg-white px-3 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-zinc-100"
-              >
-                시험 결과 링크 복사
-              </button>
-              <button
-                type="button"
-                onClick={handleRunServerCheck}
-                disabled={apiCheckState === 'loading'}
-                className="touch-target rounded-lg border border-[var(--line-boarding)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink-muted)] hover:border-[var(--surface-steel)] disabled:opacity-60"
-              >
-                {apiCheckState === 'loading' ? '재검산 중...' : '서버 동일 계산식 재검산'}
-              </button>
-              <Link
-                href={`/airlines/${airline.code}`}
-                className="touch-target inline-flex items-center px-2 text-xs font-semibold text-[var(--ink-muted)] underline underline-offset-2"
-              >
-                {airline.nameKo.replace('(구 티웨이)', '')} 공식 규정 →
-              </Link>
+              <div className="flex flex-wrap items-center gap-2 border-t border-dashed border-[var(--line-boarding)] pt-2">
+                <button
+                  type="button"
+                  onClick={handleRunServerCheck}
+                  disabled={apiCheckState === 'loading' || apiCheckState === 'slow'}
+                  className="touch-target rounded-lg border border-[var(--surface-steel)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-bold text-[var(--surface-steel)] disabled:opacity-60"
+                >
+                  {apiCheckState === 'loading' || apiCheckState === 'slow'
+                    ? '서버 재검산 중...'
+                    : '서버 동일 계산식 재검산'}
+                </button>
+                <Link
+                  href={`/airlines/${airline.code}`}
+                  className="touch-target inline-flex items-center px-2 text-xs font-semibold text-[var(--ink-muted)] underline underline-offset-2"
+                >
+                  {airline.nameKo.replace('(구 티웨이)', '')} 공식 규정 전체 →
+                </Link>
+              </div>
+              {apiCheckMessage && (
+                <p
+                  role={apiCheckState === 'error' ? 'alert' : 'status'}
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                    apiCheckState === 'error'
+                      ? 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
+                      : apiCheckState === 'slow' || apiCheckState === 'loading'
+                        ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
+                        : 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]'
+                  }`}
+                >
+                  {apiCheckMessage}
+                </p>
+              )}
             </div>
-            {shareNotice && (
-              <p className="text-xs font-semibold text-[var(--status-pass)]">{shareNotice}</p>
-            )}
-            {apiCheckMessage && (
-              <p
-                className={`text-xs font-semibold ${
-                  apiCheckState === 'error'
-                    ? 'text-[var(--status-fail)]'
-                    : apiCheckState === 'loading'
-                      ? 'text-[var(--status-warn)]'
-                      : 'text-[var(--status-pass)]'
-                }`}
-              >
-                {apiCheckMessage}
-              </p>
-            )}
-          </div>
+          </details>
         </div>
+
+        {/* Live Baggage Claim Tag */}
+        <GateClaimTag
+          airline={airline}
+          result={gateResult}
+          modelLabel={activeInput.label}
+          selectedSpec={selectedSpec}
+          customMode={customMode}
+          expanded={expanded}
+          bestAlt={bestAlt}
+          aiEvidence={activeAiEvidence}
+          tagPngUrl={tagPngUrl}
+          shareNotice={shareNotice}
+          savedPassNotice={savedPassNotice}
+          onToggleExpand={handleToggleExpand}
+          onSwapBestAlt={() => handleSelectModel(bestAlt.key, false)}
+          onShare={handleShare}
+          onSaveBoardingPass={handleSaveBoardingPass}
+          onDownloadCalendarReminder={handleDownloadCalendarReminder}
+          dropSeq={dropSeq}
+        />
       </section>
 
-      {/* Stage 02: Hanging Luggage Scale */}
+      {/* Stage 02: Proportional Hanging Luggage Scale */}
       <LuggageScaleMeter
         airline={airline}
         result={gateResult}
@@ -866,32 +905,43 @@ export function GateSizerArena({
         savedPassNotice={savedPassNotice}
       />
 
-      {/* Stage 03: 6-AI Boarding Gate Queue */}
-      {payload ? (
-        <AiGateQueue
-          items={aiLineup}
-          airline={airline}
-          measurementWeek={payload.measurementWeek}
-          onSelectModel={(key) => handleSelectModel(key, false, true)}
+      {/* Explicit Empty / Error State Notices (offline sizer & scale stay usable) */}
+      {loadStatus === 'error' ? (
+        <DataStateNotice
+          variant="error"
+          title="GenRank.com 보관 데이터를 불러오지 못했습니다"
+          description={
+            loadReason ||
+            '일시적인 저장소 또는 네트워크 오류입니다. 위 항공사 규격틀·저울 계산기는 공식 규정 기준으로 정상 작동합니다.'
+          }
+          retryHref="/"
+          actionLabel="다시 불러오기"
+        />
+      ) : loadStatus === 'empty' || !payload ? (
+        <DataStateNotice
+          variant="empty"
+          title="표시할 주간 GenRank.com 측정 응답이 없습니다"
+          description={
+            loadReason ||
+            '이번 주 AI 추천 목록이 아직 수집되지 않았습니다. 직접 입력 또는 14개 확정 SKU 선택으로 규격틀 시험을 이용하세요.'
+          }
+          retryHref="/"
+          actionLabel="새로 고침"
         />
       ) : (
-        <section className="boarding-card p-5 text-center">
-          <p className="text-sm font-bold text-[var(--status-fail)]">
-            최신 GenRank 측정 번들을 불러오지 못했습니다.
-          </p>
-          <p className="mt-1 text-xs text-[var(--ink-muted)]">
-            항공사 규격틀·저울 계산기는 공식 규정 기준으로 정상 작동합니다. 순위 역전 보드는 정상 데이터 수신 시에만 표시합니다.
-          </p>
-        </section>
-      )}
-
-      {/* Stage 04: Rank Inversion Board (hidden when payload missing) */}
-      {payload && (
-        <RankInversionBoard
-          rows={inversionRows}
-          airline={airline}
-          onSelectModel={(key) => handleSelectModel(key, false, true)}
-        />
+        <>
+          <AiGateQueue
+            items={aiLineup}
+            airline={airline}
+            measurementWeek={payload.measurementWeek}
+            onSelectModel={(key) => handleSelectModel(key, false, true)}
+          />
+          <RankInversionBoard
+            rows={inversionRows}
+            airline={airline}
+            onSelectModel={(key) => handleSelectModel(key, false, true)}
+          />
+        </>
       )}
     </div>
   );

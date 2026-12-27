@@ -18,17 +18,23 @@ export function RankInversionBoard({
   const topRows = rows.slice(0, 10);
 
   return (
-    <section className="boarding-card p-4 sm:p-5" aria-labelledby="inversion-heading">
+    <section
+      className="border-t-2 border-[var(--surface-steel)] pt-5"
+      aria-labelledby="inversion-heading"
+    >
       <div className="mb-3">
-        <h2 id="inversion-heading" className="text-lg font-extrabold tracking-tight sm:text-xl">
-          8주 확정 SKU 언급 순위 vs {airline.nameKo} 통과·옷 무게 순위
+        <p className="font-mono-num text-[11px] font-bold uppercase tracking-wider text-[var(--ink-muted)]">
+          RANK INVERSION · 8-WEEK CONFIRMED SKUS
+        </p>
+        <h2 id="inversion-heading" className="text-lg font-black tracking-tight sm:text-xl">
+          언급 순위 vs {airline.nameKo} 통과·옷 무게 순위
         </h2>
-        <p className="mt-1 text-xs text-[var(--ink-muted)]">
-          GenRank 공식 브랜드 순위가 아닌, 제조사 공식 사양과 1:1 연결된 14개 SKU의 8주 언급 빈도 대비 실제 공시 통과·남은 옷 무게 순위입니다.
+        <p className="mt-0.5 text-xs text-[var(--ink-muted)]">
+          제조사 공식 사양과 1:1 연결된 14개 확정 SKU의 8주 언급 빈도 대비 실제 공시 통과·남은 옷 무게 순위입니다.
         </p>
       </div>
 
-      <div className="space-y-2">
+      <ol className="divide-y divide-dashed divide-[var(--line-boarding)] border-y border-[var(--surface-steel)] bg-[var(--surface-card)]">
         {topRows.map((row) => {
           const isPass = row.test.sizeVerdict === 'PASS';
           const isAdv = row.test.sizeVerdict === 'PASS_WITH_ADVISORY';
@@ -46,12 +52,12 @@ export function RankInversionBoard({
                 : 'text-[var(--ink-muted)]';
 
           return (
-            <div
+            <li
               key={row.spec.key}
-              className="flex flex-col gap-2 rounded-xl border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[var(--surface-steel)] font-mono-num text-xs font-bold text-[var(--accent-aviation)]">
+                <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded bg-[var(--surface-steel)] font-mono-num text-xs font-bold text-[var(--accent-aviation)]">
                   {row.fitRank}
                 </span>
                 <div className="min-w-0">
@@ -68,37 +74,35 @@ export function RankInversionBoard({
                     </span>
                   </div>
                   <div className="font-mono-num text-[11px] text-[var(--ink-muted)]">
-                    카탈로그 언급 #{row.mentionRank} ({row.mentions8w}회) · {row.spec.hCm}×{row.spec.wCm}×{row.spec.dCm}cm · 빈 {row.spec.weightKg}kg
+                    언급 #{row.mentionRank} ({row.mentions8w}회) · {row.spec.hCm}×{row.spec.wCm}×{row.spec.dCm}cm · 빈 {row.spec.weightKg}kg
                   </div>
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+              <div className="flex flex-wrap items-center gap-3 font-mono-num text-xs font-bold sm:shrink-0">
                 <span
-                  className={`rounded px-2 py-1 font-mono-num text-[11px] font-bold ${
+                  className={
                     isPass
-                      ? 'bg-[var(--status-pass-bg)] text-[var(--status-pass)]'
+                      ? 'text-[var(--status-pass)]'
                       : isAdv
-                        ? 'bg-[var(--status-warn-bg)] text-[var(--status-warn)]'
-                        : 'bg-[var(--status-fail-bg)] text-[var(--status-fail)]'
-                  }`}
+                        ? 'text-[var(--status-warn)]'
+                        : 'text-[var(--status-fail)]'
+                  }
                 >
                   {isPass ? '규격 통과' : isAdv ? '합산 통과(주의)' : '규격 초과'}
                 </span>
-                <span className="rounded border border-[var(--line-boarding)] bg-white px-2 py-1 font-mono-num text-[11px] font-bold">
-                  옷 {row.test.remainingClothesKg.toFixed(1)}kg
-                </span>
+                <span>옷 {row.test.remainingClothesKg.toFixed(1)}kg</span>
                 <Link
                   href={`/m/${row.spec.key}`}
-                  className="inline-flex min-h-[32px] items-center px-1 text-xs font-semibold text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink-primary)]"
+                  className="inline-flex min-h-[32px] items-center text-[var(--ink-muted)] underline underline-offset-2 hover:text-[var(--ink-primary)]"
                 >
                   상세
                 </Link>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </section>
   );
 }
