@@ -21,13 +21,16 @@ interface GateClaimTagProps {
   selectedSpec: LuggageSpec;
   customMode: boolean;
   expanded: boolean;
-  bestAlt: LuggageSpec;
+  bestAlt: LuggageSpec | null;
   aiEvidence: ActiveAiEvidence | null;
   tagPngUrl: string;
+  returnDate: string;
   shareNotice: string | null;
   savedPassNotice: string | null;
+  onChangeReturnDate: (date: string) => void;
   onToggleExpand: () => void;
   onSwapBestAlt: () => void;
+  onReducePackedToPass: () => void;
   onShare: () => void;
   onSaveBoardingPass: () => void;
   onDownloadCalendarReminder: () => void;
@@ -46,10 +49,13 @@ export function GateClaimTag({
   bestAlt,
   aiEvidence,
   tagPngUrl,
+  returnDate,
   shareNotice,
   savedPassNotice,
+  onChangeReturnDate,
   onToggleExpand,
   onSwapBestAlt,
+  onReducePackedToPass,
   onShare,
   onSaveBoardingPass,
   onDownloadCalendarReminder,
@@ -89,6 +95,10 @@ export function GateClaimTag({
             : '기내 반입 통과';
 
   const tshirtsLeft = Math.max(0, Math.floor(result.remainingClothesGrams / 180));
+  const excessGrams = Math.max(0, -result.remainingAfterPackedGrams);
+  const excessKgLabel = (excessGrams / 1000).toFixed(2).replace(/0$/, '');
+  const canReducePackedToPass =
+    isOverweight && !isSizeFail && result.packedKg > 0 && result.baseWeightKg <= result.maxWeightKg;
   const serialCode = `${airline.iata}-${Math.round(result.sumCm * 10)}-${result.totalWeightGrams}`;
 
   return (
@@ -161,17 +171,27 @@ export function GateClaimTag({
             </dd>
           </div>
           <div className="flex items-center justify-between py-1.5">
-            <dt className="text-[var(--ink-muted)]">남은 옷 무게</dt>
+            <dt className="text-[var(--ink-muted)]">
+              {isOverweight
+                ? '초과 무게 (감량 필요)'
+                : result.packedKg > 0
+                  ? '더 담을 수 있는 무게'
+                  : '옷 넣을 수 있는 무게'}
+            </dt>
             <dd
               className={`font-mono-num font-black ${
-                result.remainingClothesGrams <= 0
+                isOverweight || result.remainingClothesGrams <= 0
                   ? 'text-[var(--status-fail)]'
                   : 'text-[var(--status-pass)]'
               }`}
             >
-              {result.remainingClothesGrams <= 0
-                ? '0kg (한도 초과)'
-                : `${result.remainingClothesKg.toFixed(2).replace(/0$/, '')}kg (티셔츠 약 ${tshirtsLeft}장)`}
+              {isOverweight
+                ? `+${excessKgLabel}kg (${excessGrams.toLocaleString()}g 빼야 통과)`
+                : result.packedKg > 0
+                  ? `+${(result.remainingAfterPackedGrams / 1000).toFixed(2).replace(/0$/, '')}kg (짐 ${result.packedKg.toFixed(2).replace(/0$/, '')}kg 포함)`
+                  : result.remainingClothesGrams <= 0
+                    ? '0kg (한도 초과)'
+                    : `${result.remainingClothesKg.toFixed(2).replace(/0$/, '')}kg (티셔츠 약 ${tshirtsLeft}장)`}
             </dd>
           </div>
         </dl>
@@ -185,10 +205,10 @@ export function GateClaimTag({
               </span>
               <span className="font-mono-num text-[10px] font-bold text-[var(--status-fail)]">
                 {!aiEvidence.hasWheelHandleNote
-                  ? '바퀴·손잡이 미언급'
+                  ? '외경 기준(바퀴 포함) 미안내'
                   : !aiEvidence.hasSpecificAirlineLimit
                     ? '항공사 수치 미안내'
-                    : '원문 확인됨'}
+                    : '기준·수치 확인됨'}
               </span>
             </div>
             <p className="line-clamp-2 leading-relaxed text-[var(--ink-muted)]">
@@ -251,7 +271,7 @@ export function GateClaimTag({
 
         {/* Primary Next Action Buttons */}
         <div className="space-y-2 pt-0.5">
-          {isFail && (
+          {isFail && bestAlt && (
             <button
               type="button"
               onClick={onSwapBestAlt}
@@ -259,6 +279,22 @@ export function GateClaimTag({
             >
               통과 대안으로 바로 교체: {bestAlt.nameKo} ({bestAlt.weightKg}kg) →
             </button>
+          )}
+          {isFail && !bestAlt && isOverweight && canReducePackedToPass && (
+            <button
+              type="button"
+              onClick={onReducePackedToPass}
+              className="touch-target w-full rounded-lg border-2 border-[var(--surface-steel)] bg-[var(--accent-aviation)] px-3 py-2.5 text-xs font-extrabold text-[var(--surface-steel)] shadow-[0_2px_0_#181b20] hover:brightness-95"
+            >
+              현재 짐에서 {excessKgLabel}kg ({excessGrams.toLocaleString()}g) 줄여 통과하기 →
+            </button>
+          )}
+          {isFail && !bestAlt && isOverweight && !canReducePackedToPass && (
+            <p className="rounded-lg border border-red-300 bg-[var(--status-fail-bg)] px-3 py-2 text-[11px] font-semibold text-red-900">
+              {result.packedKg > 0
+                ? `현재 짐으로는 통과하는 카탈로그 모델이 없습니다. 최소 ${excessKgLabel}kg (${excessGrams.toLocaleString()}g) 이상 줄여 주세요.`
+                : `보조가방·빈 가방만으로 ${excessGrams.toLocaleString()}g 초과합니다. 보조가방을 줄이거나 위탁 수하물을 확인하세요.`}
+            </p>
           )}
 
           {!customMode && selectedSpec.expandedDCm && (
@@ -334,9 +370,19 @@ export function GateClaimTag({
             onClick={onDownloadCalendarReminder}
             className="touch-target flex-1 rounded-md border border-[var(--line-boarding)] bg-white px-2 text-[var(--ink-primary)] hover:border-[var(--surface-steel)]"
           >
-            귀국 전날 알림 (.ics)
+            {returnDate ? '귀국 전날 알림 (.ics)' : '3일 후 알림 (.ics)'}
           </button>
         </div>
+        <label className="mt-1.5 flex items-center justify-between gap-2 text-[10px] font-semibold text-[var(--ink-muted)]">
+          <span>귀국일 선택 (전날 21시 알림)</span>
+          <input
+            type="date"
+            value={returnDate}
+            onChange={(e) => onChangeReturnDate(e.target.value)}
+            aria-label="귀국일 선택"
+            className="min-h-[34px] rounded border border-[var(--line-boarding)] bg-white px-2 font-mono-num text-[11px] text-[var(--ink-primary)]"
+          />
+        </label>
 
         {shareNotice && (
           <p className="mt-1.5 text-[11px] font-semibold text-[var(--status-pass)]">{shareNotice}</p>

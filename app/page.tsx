@@ -39,8 +39,14 @@ export async function generateMetadata({
       ? `${state.mode === 'custom' ? `직접 입력 ${state.h}×${state.w}×${state.d}cm` : (model?.nameKo ?? '')} × ${airline.nameKo} 탑승구 시험`
       : '기내용이라며 — 공항 탑승구 철제틀·저울 통과 시험';
 
+  const description =
+    hasSharedParams && airline
+      ? `${model?.nameKo ?? '직접 입력 캐리어'}의 ${airline.nameKo} 공식 기내 수하물 규격(${airline.maxH}×${airline.maxW}×${airline.maxD}cm, ${airline.maxWeightKg}kg) 통과 여부와 초과·잔여 무게를 바로 확인하세요.`
+      : '출국 사흘 전 결제 직전 — GenRank.com 한국어 AI 6곳의 추천 기내용 캐리어를 대한항공·제주항공·피치항공 등 9개 항공사 공식 규정 철제틀과 저울로 시험합니다.';
+
   return {
     title,
+    description,
     alternates: { canonical: `${SITE_URL}/` },
     ...(!hasStorage ? { robots: { index: false, follow: false } } : {}),
     openGraph: {
@@ -89,6 +95,10 @@ export default async function HomePage({
   const payload = bundle ? buildClientArenaPayload(bundle) : null;
   const jejuStat = payload?.discovery.airlinePassStats.find((s) => s.airlineCode === 'jeju-air');
   const keStat = payload?.discovery.airlinePassStats.find((s) => s.airlineCode === 'korean-air');
+  const surfaceRows = payload?.discovery.surfaceRuleBreakdown ?? [];
+  const totalAiSurfaces = surfaceRows.length;
+  const zeroWheelAiCount = surfaceRows.filter((s) => s.wheelHandleMentionCount === 0).length;
+  const wheelMentionAiCount = totalAiSurfaces - zeroWheelAiCount;
   const topEvidence = payload?.discovery.omissionExamples.find((ex) => !ex.hasWheelHandleNote) ??
     payload?.discovery.omissionExamples[0];
 
@@ -114,9 +124,9 @@ export default async function HomePage({
                   {payload.measurementWeek}
                 </p>
                 <h2 className="text-xl font-black leading-snug tracking-tight text-white sm:text-2xl">
-                  한국어 AI 8곳 중 7곳은 &lsquo;바퀴·손잡이 포함&rsquo; 기준을 한 번도 적지 않았고,
-                  제주·진에어 기준으로는 AI 추천 캐리어 5개 중 4개(
-                  {jejuStat ? `${(100 - jejuStat.officialPassRate).toFixed(1)}%` : '81.6%'})가 철제틀에 걸렸습니다.
+                  한국어 AI {totalAiSurfaces}곳 중 {zeroWheelAiCount}곳은 &lsquo;바퀴·손잡이 포함&rsquo; 외경 기준을 한 번도 안내하지 않았고,
+                  제주·진에어 기준으로는 AI 추천 캐리어 확정 SKU 언급의{' '}
+                  {jejuStat ? `${(100 - jejuStat.officialPassRate).toFixed(1)}%` : '-'}가 철제틀에 걸렸습니다.
                 </h2>
               </div>
               <Link
@@ -131,7 +141,7 @@ export default async function HomePage({
               <div className="flex-1 py-3 sm:pr-5">
                 <div className="text-zinc-400">바퀴·손잡이 외경 기준</div>
                 <div className="mt-1 font-mono-num text-base font-bold text-[var(--accent-aviation)]">
-                  ChatGPT 8/8편 명시 · 나머지 7개 AI 0/50편
+                  명시 AI {wheelMentionAiCount}/{totalAiSurfaces}곳 · 미안내 AI {zeroWheelAiCount}/{totalAiSurfaces}곳
                 </div>
                 <div className="mt-0.5 text-[11px] text-zinc-400">
                   전체 {payload.discovery.totalOkResponses}편 중 {payload.discovery.wheelHandleOmissionCount}편 누락 ({payload.discovery.wheelHandleOmissionRate}%)

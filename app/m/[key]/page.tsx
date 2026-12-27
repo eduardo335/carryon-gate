@@ -16,8 +16,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     return { title: '캐리어를 찾을 수 없습니다', robots: { index: false, follow: false } };
   }
   const title = `${spec.nameKo} — 9개 항공사 공식 규정 성적표`;
+  const description = `${spec.nameKo} 제조사 공개 외경(${spec.hCm}×${spec.wCm}×${spec.dCm}cm, 빈 무게 ${spec.weightKg}kg)을 대한항공·피치항공·제주항공 등 9개 항공사 공식 기내 수하물 규정과 대조한 결과입니다.`;
   return {
     title,
+    description,
     alternates: { canonical: `${SITE_URL}/m/${spec.key}` },
     openGraph: {
       title,

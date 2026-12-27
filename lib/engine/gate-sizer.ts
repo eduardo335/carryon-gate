@@ -267,17 +267,19 @@ export function findBestPassingAlternative(
   airline: AirlineRule,
   personalItemKg: number,
   excludeKey?: string,
-): LuggageSpec {
+  packedKg = 0,
+): LuggageSpec | null {
   const candidates = LUGGAGE_CATALOG.filter((item) => item.key !== excludeKey);
-  const scored = candidates
+  const passing = candidates
     .map((spec) => ({
       spec,
-      test: evaluateLuggage(spec, airline, { personalItemKg, packedKg: 0 }),
+      test: evaluateLuggage(spec, airline, { personalItemKg, packedKg }),
     }))
+    .filter(({ test }) => test.overallPass)
     .sort((a, b) => {
       const diff = sizeScore(b.test.sizeVerdict) - sizeScore(a.test.sizeVerdict);
       if (diff !== 0) return diff;
-      return b.test.remainingClothesGrams - a.test.remainingClothesGrams;
+      return b.test.remainingAfterPackedGrams - a.test.remainingAfterPackedGrams;
     });
-  return scored[0]?.spec ?? LUGGAGE_CATALOG[0];
+  return passing[0]?.spec ?? null;
 }

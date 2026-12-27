@@ -6,6 +6,7 @@ import {
   evaluateAllAirlinesForModel,
   evaluateGateTest,
   evaluateLuggage,
+  findBestPassingAlternative,
 } from '@/lib/engine/gate-sizer';
 
 describe('gate-sizer v2 engine (official rules + integer mm/g)', () => {
@@ -76,5 +77,27 @@ describe('gate-sizer v2 engine (official rules + integer mm/g)', () => {
     expect(res.weightVerdict).toBe('OVERWEIGHT');
     expect(res.totalWeightGrams).toBe(7100);
     expect(res.overallPass).toBe(false);
+  });
+
+  it('never suggests an overweight alternative when packedKg already pushes every model over limit', () => {
+    const alt = findBestPassingAlternative(
+      AIRLINE_MAP.peach,
+      2.0,
+      'samsonite-c-lite-55-20',
+      3.0,
+    );
+    expect(alt).toBeNull();
+  });
+
+  it('returns only an overallPass alternative when one exists for the current packedKg', () => {
+    const alt = findBestPassingAlternative(
+      AIRLINE_MAP.peach,
+      2.0,
+      'briggs-riley-baseline-essential',
+      1.0,
+    );
+    expect(alt).not.toBeNull();
+    const check = evaluateLuggage(alt!, AIRLINE_MAP.peach, { personalItemKg: 2.0, packedKg: 1.0 });
+    expect(check.overallPass).toBe(true);
   });
 });

@@ -8,8 +8,10 @@ interface LuggageScaleMeterProps {
   result: GateTestResult;
   personalKg: number;
   packedKg: number;
+  returnDate: string;
   onChangePersonalKg: (kg: number) => void;
   onChangePackedKg: (kg: number) => void;
+  onChangeReturnDate: (date: string) => void;
   onSaveBoardingPass: () => void;
   onDownloadCalendarReminder: () => void;
   savedPassNotice: string | null;
@@ -20,8 +22,10 @@ export function LuggageScaleMeter({
   result,
   personalKg,
   packedKg,
+  returnDate,
   onChangePersonalKg,
   onChangePackedKg,
+  onChangeReturnDate,
   onSaveBoardingPass,
   onDownloadCalendarReminder,
   savedPassNotice,
@@ -39,6 +43,8 @@ export function LuggageScaleMeter({
   const statusColor = isOver ? '#C81E1E' : isTight ? '#B45309' : '#047857';
 
   const tshirtsLeft = Math.max(0, Math.floor(result.remainingClothesGrams / 180));
+  const excessGrams = Math.max(0, -result.remainingAfterPackedGrams);
+  const excessKgLabel = (excessGrams / 1000).toFixed(2).replace(/0$/, '');
   const denom = Math.max(result.maxWeightGrams, result.totalWeightGrams, 1);
   const emptyPct = (Math.round(result.emptyWeightKg * 1000) / denom) * 100;
   const personalPct = (Math.round(result.personalItemCountedKg * 1000) / denom) * 100;
@@ -164,10 +170,18 @@ export function LuggageScaleMeter({
                 한도 <strong>{airline.maxWeightKg}</strong> − 빈 가방{' '}
                 <strong>{result.emptyWeightKg.toFixed(2).replace(/0$/, '')}</strong> − 보조가방{' '}
                 <strong>{result.personalItemCountedKg.toFixed(1)}</strong>
+                {packedKg > 0 && (
+                  <>
+                    {' '}− 담은 짐 <strong>{packedKg.toFixed(2).replace(/0$/, '')}</strong>
+                  </>
+                )}
               </span>
               <span className="font-extrabold" style={{ color: statusColor }}>
-                = 옷 여유 {result.remainingClothesKg.toFixed(2).replace(/0$/, '')}kg
-                {result.remainingClothesGrams > 0 ? ` (티셔츠 약 ${tshirtsLeft}장)` : ' (초과)'}
+                {isOver
+                  ? `= +${excessKgLabel}kg 초과 (${excessGrams.toLocaleString()}g 빼야 통과)`
+                  : packedKg > 0
+                    ? `= +${(result.remainingAfterPackedGrams / 1000).toFixed(2).replace(/0$/, '')}kg 추가 가능`
+                    : `= 옷 여유 ${result.remainingClothesKg.toFixed(2).replace(/0$/, '')}kg (티셔츠 약 ${tshirtsLeft}장)`}
               </span>
             </div>
 
@@ -261,7 +275,7 @@ export function LuggageScaleMeter({
           </div>
 
           <div className="boarding-perforation flex flex-wrap items-center justify-between gap-2 pt-3">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={onSaveBoardingPass}
@@ -269,12 +283,22 @@ export function LuggageScaleMeter({
               >
                 내 탑승권 수하물 카드 저장
               </button>
+              <label className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-2.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+                <span>귀국일</span>
+                <input
+                  type="date"
+                  value={returnDate}
+                  onChange={(e) => onChangeReturnDate(e.target.value)}
+                  aria-label="저울 귀국일 선택"
+                  className="rounded border border-zinc-300 bg-white px-1.5 py-1 font-mono-num text-[11px] text-[var(--ink-primary)]"
+                />
+              </label>
               <button
                 type="button"
                 onClick={onDownloadCalendarReminder}
                 className="touch-target rounded-lg border border-[var(--surface-steel)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-bold text-[var(--surface-steel)] hover:bg-[var(--accent-aviation)]"
               >
-                귀국 전날 재계산 알림 (.ics)
+                {returnDate ? '귀국 전날 알림 (.ics)' : '3일 후 알림 (.ics)'}
               </button>
             </div>
             {savedPassNotice && (

@@ -3,8 +3,14 @@ import { NextRequest } from 'next/server';
 import { getAirlineByCode } from '@/lib/catalog/airlines';
 import { getLuggageByKey } from '@/lib/catalog/luggage-catalog';
 import { evaluateAllAirlinesForModel, evaluateGateTest } from '@/lib/engine/gate-sizer';
+import {
+  classifyEntityMatch,
+  hasSpecificAirlineWithLimit,
+  hasWheelHandleNotice,
+} from '@/lib/engine/luggage-analyzer';
 import { loadEditionBundle } from '@/lib/storage/blob-loader';
 import { parseCheckParams } from '@/lib/utils/check-state';
+import { formatSurfaceLabel } from '@/lib/utils/surfaces';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -67,6 +73,7 @@ export async function GET(request: NextRequest) {
   let bigStat = jejuStat ? `${jejuStat.officialPassRate}%` : '9 Airlines';
   let bigLabel = hasKoFont ? '제주항공 등 55×40×20 통과' : '55×40×20 Pass Rate';
   let statColor = '#F87171';
+  let evidenceLine = '';
 
   if (type === 'check') {
     const rawParams: Record<string, string | undefined> = {};
@@ -125,9 +132,49 @@ export async function GET(request: NextRequest) {
           bigStat = hasKoFont ? '통과' : 'PASS';
           statColor = '#34D399';
         }
-        bigLabel = hasKoFont
-          ? `여유 ${res.remainingAfterPackedKg >= 0 ? '+' : ''}${res.remainingAfterPackedKg.toFixed(1)}kg`
-          : `${res.remainingAfterPackedKg.toFixed(1)}kg left`;
+        const excessG = Math.max(0, -res.remainingAfterPackedGrams);
+        bigLabel =
+          res.weightVerdict === 'OVERWEIGHT'
+            ? hasKoFont
+              ? `${excessG.toLocaleString()}g 빼야 통과`
+              : `-${(excessG / 1000).toFixed(2)}kg needed`
+            : hasKoFont
+              ? `여유 +${(res.remainingAfterPackedGrams / 1000).toFixed(1)}kg`
+              : `+${res.remainingAfterPackedKg.toFixed(1)}kg left`;
+
+        if (bundle && state.mode === 'catalog' && model) {
+          const primaryQ = bundle.questions.find((q) => q.slug === bundle.primaryQuestionSlug);
+          const matchingSurfaces: string[] = [];
+          let anyWheelMissing = false;
+          let anyLimitMissing = false;
+          for (const resp of primaryQ?.responses ?? []) {
+            const hit = resp.entities.some((e) => {
+              const cls = classifyEntityMatch(e);
+              return cls.status === 'confirmed' && cls.spec.key === model.key;
+            });
+            if (hit) {
+              const label = formatSurfaceLabel(resp.surface);
+              if (!matchingSurfaces.includes(label)) matchingSurfaces.push(label);
+              if (!hasWheelHandleNotice(resp.responseText)) anyWheelMissing = true;
+              if (!hasSpecificAirlineWithLimit(resp.responseText)) anyLimitMissing = true;
+            }
+          }
+          if (matchingSurfaces.length > 0 && hasKoFont) {
+            const missingNote = anyWheelMissing
+              ? '외경 기준(바퀴 포함) 미안내'
+              : anyLimitMissing
+                ? '항공사 수치 미안내'
+                : '기준·수치 확인됨';
+            evidenceLine = `${bundle.measurementWeek}주 ${matchingSurfaces.slice(0, 2).join('·')} 추천 · ${missingNote}`;
+          }
+        }
+        if (!evidenceLine && hasKoFont) {
+          if (res.sizeVerdict === 'FAIL_OVERSIZE') {
+            evidenceLine = res.sizeReason.slice(0, 56);
+          } else if (res.weightVerdict === 'OVERWEIGHT') {
+            evidenceLine = `총 ${res.totalWeightKg.toFixed(2)}kg / 한도 ${airline.maxWeightKg}kg — ${excessG.toLocaleString()}g 감량 필요`;
+          }
+        }
       }
     }
   } else if (type === 'airline' && airlineParam) {
@@ -247,6 +294,24 @@ export async function GET(request: NextRequest) {
               {title}
             </div>
             <div style={{ fontSize: '25px', color: '#D1D5DB', lineHeight: 1.4 }}>{subtitle}</div>
+            {evidenceLine && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignSelf: 'flex-start',
+                  marginTop: '18px',
+                  padding: '8px 14px',
+                  borderRadius: '8px',
+                  border: '2px solid #F2B705',
+                  backgroundColor: '#262B33',
+                  color: '#FDE68A',
+                  fontSize: '19px',
+                  fontWeight: 700,
+                }}
+              >
+                {evidenceLine}
+              </div>
+            )}
           </div>
 
           <div

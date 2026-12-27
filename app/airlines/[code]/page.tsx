@@ -20,8 +20,10 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     return { title: '항공사를 찾을 수 없습니다', robots: { index: false, follow: false } };
   }
   const title = `${airline.nameKo} 기내 수하물 규정 & 사양 확인 캐리어 ${LUGGAGE_CATALOG.length}종 통과표`;
+  const description = `${airline.nameKo}(${airline.iata}) 공식 기내 수하물 크기·무게 규정(${airline.maxH}×${airline.maxW}×${airline.maxD}cm, 합 ${airline.maxSumCm}cm, ${airline.maxWeightKg}kg)과 제조사 사양 확인 캐리어 ${LUGGAGE_CATALOG.length}종 통과 여부입니다.`;
   return {
     title,
+    description,
     alternates: { canonical: `${SITE_URL}/airlines/${airline.code}` },
     openGraph: {
       title,

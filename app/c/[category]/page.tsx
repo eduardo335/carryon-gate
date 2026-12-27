@@ -15,8 +15,11 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     return { title: '카테고리를 찾을 수 없습니다', robots: { index: false, follow: false } };
   }
   const title = '여행가방·캐리어 카테고리 질문 모음 & 4주 매트릭스';
+  const description =
+    'GenRank.com 한국어 여행가방·캐리어 카테고리의 활성 질문 목록과 최근 4주 AI 언급 빈도 매트릭스를 항공사 공식 규정 검증으로 연결합니다.';
   return {
     title,
+    description,
     alternates: { canonical: `${SITE_URL}/c/${CATEGORY_SLUG}` },
     openGraph: {
       title,

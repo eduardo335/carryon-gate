@@ -81,6 +81,14 @@ export function GateSizerArena({
 
   const [apiCheckState, setApiCheckState] = useState<'idle' | 'loading' | 'slow' | 'ok' | 'error'>('idle');
   const [apiCheckMessage, setApiCheckMessage] = useState<string | null>(null);
+  const [returnDate, setReturnDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 4);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  });
 
   const [conveyorRunning, setConveyorRunning] = useState<boolean>(false);
   const [conveyorIdx, setConveyorIdx] = useState<number>(-1);
@@ -186,8 +194,14 @@ export function GateSizerArena({
   );
 
   const bestAlt = useMemo(
-    () => findBestPassingAlternative(airline, personalKg, customMode ? undefined : selectedSpec.key),
-    [airline, personalKg, customMode, selectedSpec.key],
+    () =>
+      findBestPassingAlternative(
+        airline,
+        personalKg,
+        customMode ? undefined : selectedSpec.key,
+        packedKg,
+      ),
+    [airline, personalKg, customMode, selectedSpec.key, packedKg],
   );
 
   const aiLineup: AiGateLineupItem[] = useMemo(() => {
@@ -500,6 +514,22 @@ export function GateSizerArena({
     }
   };
 
+  const handleReducePackedToPass = () => {
+    stopConveyor();
+    const maxPackedGrams = Math.max(
+      0,
+      gateResult.maxWeightGrams - Math.round(gateResult.baseWeightKg * 1000),
+    );
+    const safePackedKg = Math.floor(maxPackedGrams / 10) / 100;
+    setPackedKg(safePackedKg);
+    const nextRes = evaluateGateTest(activeInput, airline, {
+      expanded: customMode ? false : expanded,
+      personalItemKg: personalKg,
+      packedKg: safePackedKg,
+    });
+    triggerDropFeedback(nextRes);
+  };
+
   const handleDownloadCalendarReminder = () => {
     const shareUrl = `${window.location.origin}/?${shareQueryString}`;
     const ics = buildReturnReminderIcs({
@@ -507,6 +537,7 @@ export function GateSizerArena({
       modelLabel: activeInput.label,
       shareUrl,
       remainingAfterPackedKg: gateResult.remainingAfterPackedKg,
+      returnDate: returnDate || undefined,
     });
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -517,7 +548,11 @@ export function GateSizerArena({
     a.click();
     a.remove();
     URL.revokeObjectURL(url);
-    setSavedPassNotice('캘린더 알림(.ics)을 내려받았습니다. 귀국 전날 면세품 무게를 더해 열어 보세요.');
+    setSavedPassNotice(
+      returnDate
+        ? `귀국 전날(${returnDate} 출국 기준 21:00) 캘린더 알림(.ics)을 내려받았습니다.`
+        : '3일 후 수하물 재확인 캘린더 알림(.ics)을 내려받았습니다.',
+    );
   };
 
   const handleRunServerCheck = async () => {
@@ -641,6 +676,40 @@ export function GateSizerArena({
             {showAllAirlines ? '노선 접기' : '+ 5개 항공사'}
           </button>
         </div>
+        {/* Above-the-fold Primary Conveyor Action Bar */}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={handleRunConveyor}
+            className={`touch-target flex-1 rounded-lg border-2 border-[var(--surface-steel)] px-3.5 py-2 text-xs font-extrabold shadow-[0_2px_0_#181b20] transition sm:flex-none sm:text-sm ${
+              conveyorRunning
+                ? 'bg-[var(--status-fail)] text-white'
+                : 'bg-[var(--accent-aviation)] text-[var(--surface-steel)] hover:brightness-95'
+            }`}
+          >
+            {conveyorRunning
+              ? `철제틀 순차 투입 중 (${conveyorIdx + 1}/${batchTrialSummary.models.length}) · 정지`
+              : '이번 주 AI 추천 차례로 철제틀 투입 ▶'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMuted((m) => !m)}
+            className="touch-target rounded-lg border border-[var(--line-boarding)] bg-white px-3 py-2 text-xs font-semibold text-[var(--ink-primary)]"
+            aria-pressed={muted}
+          >
+            {muted ? '음소거' : '효과음'}
+          </button>
+          {payload && batchTrialSummary.models.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 font-mono-num text-[11px] font-bold">
+              <span className="text-[var(--status-pass)]">통과 {batchTrialSummary.passCount}</span>
+              {batchTrialSummary.advCount > 0 && (
+                <span className="text-[var(--status-warn)]">· 합산주의 {batchTrialSummary.advCount}</span>
+              )}
+              <span className="text-[var(--status-fail)]">· 초과 {batchTrialSummary.failCount}</span>
+              <span className="text-zinc-600">· 확인필요 {batchTrialSummary.unresolvedCount}</span>
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Main Stage: Metal Sizer Cage + Live Airport Baggage Claim Tag */}
@@ -658,78 +727,43 @@ export function GateSizerArena({
             onRequestDrop={() => triggerDropFeedback()}
           />
 
-          {/* Live Conveyor Controls */}
-          <div className="space-y-2 rounded-xl border border-[var(--surface-steel)] bg-white p-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={handleRunConveyor}
-                className={`touch-target flex-1 rounded-lg border-2 border-[var(--surface-steel)] px-3.5 py-2 text-xs font-extrabold shadow-[0_2px_0_#181b20] transition sm:text-sm ${
-                  conveyorRunning
-                    ? 'bg-[var(--status-fail)] text-white'
-                    : 'bg-[var(--accent-aviation)] text-[var(--surface-steel)] hover:brightness-95'
-                }`}
-              >
-                {conveyorRunning
-                  ? `철제틀 순차 투입 중 (${conveyorIdx + 1}/${batchTrialSummary.models.length}) · 정지`
-                  : `이번 주 AI 추천 차례로 철제틀 투입 ▶`}
-              </button>
-              <button
-                type="button"
-                onClick={() => setMuted((m) => !m)}
-                className="touch-target rounded-lg border border-[var(--line-boarding)] bg-[var(--surface-boarding)] px-3 py-2 text-xs font-semibold text-[var(--ink-primary)]"
-                aria-pressed={muted}
-              >
-                {muted ? '음소거' : '효과음'}
-              </button>
+          {/* Latest-week AI Recommended Model Chips */}
+          {payload && batchTrialSummary.models.length > 0 && (
+            <div className="rounded-xl border border-[var(--surface-steel)] bg-white p-3">
+              <div className="mb-2 text-[11px] font-bold text-[var(--ink-muted)]">
+                {payload.measurementWeek}주 AI 추천 캐리어 눌러 바로 투입 ({airline.nameKo.replace('(구 티웨이)', '')} 기준)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {batchTrialSummary.models.map(({ spec, verdict, surfaces }, idx) => {
+                  const active = !customMode && modelKey === spec.key;
+                  const dotColor =
+                    verdict === 'FAIL_OVERSIZE'
+                      ? 'bg-[var(--status-fail)]'
+                      : verdict === 'PASS_WITH_ADVISORY'
+                        ? 'bg-[var(--status-warn)]'
+                        : 'bg-[var(--status-pass)]';
+                  return (
+                    <button
+                      key={spec.key}
+                      type="button"
+                      onClick={() => handleSelectModel(spec.key, false, false)}
+                      className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                        active
+                          ? 'border-[var(--surface-steel)] bg-[var(--surface-steel)] text-white'
+                          : conveyorRunning && idx === conveyorIdx
+                            ? 'border-[var(--accent-aviation)] bg-amber-50 text-[var(--surface-steel)]'
+                            : 'border-[var(--line-boarding)] bg-[var(--surface-boarding)] text-[var(--ink-primary)] hover:border-[var(--surface-steel)]'
+                      }`}
+                    >
+                      <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden="true" />
+                      <span>{spec.nameKo}</span>
+                      <span className="text-[10px] opacity-70">{formatSurfaceLabel(surfaces[0])}</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-
-            {payload && batchTrialSummary.models.length > 0 && (
-              <>
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-dashed border-[var(--line-boarding)] pt-2 font-mono-num text-[11px] font-bold">
-                  <span className="text-[var(--ink-muted)]">
-                    {airline.nameKo.replace('(구 티웨이)', '')} 결과:
-                  </span>
-                  <span className="text-[var(--status-pass)]">통과 {batchTrialSummary.passCount}</span>
-                  {batchTrialSummary.advCount > 0 && (
-                    <span className="text-[var(--status-warn)]">· 합산주의 {batchTrialSummary.advCount}</span>
-                  )}
-                  <span className="text-[var(--status-fail)]">· 초과 {batchTrialSummary.failCount}</span>
-                  <span className="text-zinc-600">· 확인필요 {batchTrialSummary.unresolvedCount}</span>
-                </div>
-
-                <div className="flex flex-wrap gap-1.5">
-                  {batchTrialSummary.models.map(({ spec, verdict, surfaces }, idx) => {
-                    const active = !customMode && modelKey === spec.key;
-                    const dotColor =
-                      verdict === 'FAIL_OVERSIZE'
-                        ? 'bg-[var(--status-fail)]'
-                        : verdict === 'PASS_WITH_ADVISORY'
-                          ? 'bg-[var(--status-warn)]'
-                          : 'bg-[var(--status-pass)]';
-                    return (
-                      <button
-                        key={spec.key}
-                        type="button"
-                        onClick={() => handleSelectModel(spec.key, false, false)}
-                        className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
-                          active
-                            ? 'border-[var(--surface-steel)] bg-[var(--surface-steel)] text-white'
-                            : conveyorRunning && idx === conveyorIdx
-                              ? 'border-[var(--accent-aviation)] bg-amber-50 text-[var(--surface-steel)]'
-                              : 'border-[var(--line-boarding)] bg-[var(--surface-boarding)] text-[var(--ink-primary)] hover:border-[var(--surface-steel)]'
-                        }`}
-                      >
-                        <span className={`h-2 w-2 rounded-full ${dotColor}`} aria-hidden="true" />
-                        <span>{spec.nameKo}</span>
-                        <span className="text-[10px] opacity-70">{formatSurfaceLabel(surfaces[0])}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
+          )}
 
           {/* Tucked Secondary Controls Drawer (reduces first-fold clutter!) */}
           <details
@@ -859,10 +893,15 @@ export function GateSizerArena({
           bestAlt={bestAlt}
           aiEvidence={activeAiEvidence}
           tagPngUrl={tagPngUrl}
+          returnDate={returnDate}
           shareNotice={shareNotice}
           savedPassNotice={savedPassNotice}
+          onChangeReturnDate={setReturnDate}
           onToggleExpand={handleToggleExpand}
-          onSwapBestAlt={() => handleSelectModel(bestAlt.key, false)}
+          onSwapBestAlt={() => {
+            if (bestAlt) handleSelectModel(bestAlt.key, false);
+          }}
+          onReducePackedToPass={handleReducePackedToPass}
           onShare={handleShare}
           onSaveBoardingPass={handleSaveBoardingPass}
           onDownloadCalendarReminder={handleDownloadCalendarReminder}
@@ -876,6 +915,7 @@ export function GateSizerArena({
         result={gateResult}
         personalKg={personalKg}
         packedKg={packedKg}
+        returnDate={returnDate}
         onChangePersonalKg={(kg) => {
           setPersonalKg(kg);
           const nextRes = evaluateGateTest(activeInput, airline, {
@@ -900,6 +940,7 @@ export function GateSizerArena({
             triggerHaptic('overload');
           }
         }}
+        onChangeReturnDate={setReturnDate}
         onSaveBoardingPass={handleSaveBoardingPass}
         onDownloadCalendarReminder={handleDownloadCalendarReminder}
         savedPassNotice={savedPassNotice}

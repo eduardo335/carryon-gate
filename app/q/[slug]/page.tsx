@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   }
   return {
     title: `${q.text} — AI 추천 캐리어 검증`,
+    description: `"${q.text}" 질문의 ${q.weekStart}주 AI 응답 ${q.responses.length}건에서 추천된 캐리어와 외경·항공사 규정 안내 여부를 대한항공·제주항공 기준으로 대조했습니다.`,
     alternates: { canonical: `${SITE_URL}/q/${q.slug}` },
     openGraph: {
       title: q.text,

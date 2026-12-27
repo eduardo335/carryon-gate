@@ -9,6 +9,8 @@ export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
   title: '8주 실측 리포트 — AI 추천 캐리어 공시 규정 검산',
+  description:
+    'GenRank.com 한국어 기내용 캐리어 8주 응답 58편(확정 SKU 49건)을 9개 항공사 공식 규정으로 전수 검산한 외경 기준 누락률·통과율 리포트입니다.',
   alternates: { canonical: `${SITE_URL}/analysis` },
   openGraph: {
     title: '8주 실측 리포트 — AI 추천 캐리어 공시 규정 검산',
